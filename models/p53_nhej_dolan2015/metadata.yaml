@@ -53,8 +53,8 @@ files:
       that depletes Ku70/80 and PARP-1. The committed protocol is one
       representative single-cell NFsim run over 2400 min (chronic background ROS,
       no irradiation) reproducing Fig. 4; uncomment the IR event and timer
-      functions to enable acute irradiation. The action block carries no seed;
-      reference/ is that action at seed 2015.
+      functions to enable acute irradiation. The action block runs at
+      seed=>2015, the seed reference/ was run at, so it reproduces reference/.
     documentation_target: standard
     scale: minutes
     min_bionetgen_version: "2.9.3"
@@ -89,7 +89,7 @@ files:
       The asserted verification and the entry point; no bngsim. Every run is
       stock BioNetGen 2.9.3 BNG2.pl driving NFsim 1.14.3 on the committed .bngl
       unchanged: a wrapper reads it with readFile({skip_actions=>1}) and runs the
-      file's own simulate action with a seed added (default flags: -cb, no -bscb,
+      file's own simulate action with its seed set per run (default flags: -cb, no -bscb,
       no -utl). The seed-2015 run reproduces reference/ exactly (max difference
       0) and its XML matches reference/ structurally. A 300-cell ensemble (seeds
       20150001-20150300; the published S11 protocol, 2400 min at one output per
