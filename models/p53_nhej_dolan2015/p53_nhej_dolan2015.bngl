@@ -3142,6 +3142,8 @@ begin actions
   #  and the three-engine (BNG NFsim / bngsim NFsim / bngsim RuleMonkey)
   #  network-free agreement cross-check. gml is set to the 32-bit max per house
   #  style (the published 1e9 is likewise far above the ~2500-molecule count).
+  #  seed=>2015 is the seed reference/ was run at, so the block reproduces it
+  #  exactly.
 
   #@protocol: |
   #  Single-cell stochastic time course over 2400 min (40 h) of chronic
@@ -3154,6 +3156,6 @@ begin actions
   #@figure: Fig. 4 in Dolan et al. (2015)
 
   simulate({method=>"nf",suffix=>"nfr",t_start=>0,t_end=>2400,n_steps=>240,\
-    gml=>2147483647})
+    gml=>2147483647,seed=>2015})
 
 end actions
