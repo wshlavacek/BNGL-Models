@@ -125,9 +125,12 @@ files:
     role: verification
     description: >
       Runs all four models in BioNetGen, integrates the published Eqs A-D
-      independently in SciPy (model-spec agreement <= 2e-6), reproduces the
-      reported G2/M saddle-node values and oscillation onset (kSyCb = 0.03335),
-      and overlays the bifurcation diagrams on the digitized Fig 1 panels.
+      independently in SciPy (model-spec agreement <= 2e-6, asserted < 1e-3),
+      reproduces the reported G2/M saddle-node values (asserted within 5%) and
+      oscillation onset (kSyCb = 0.03335, asserted within 0.5%; the primary
+      file's own time course asserted to oscillate), and overlays the
+      bifurcation diagrams on the digitized Fig 1 panels (median distance to
+      the stable branch asserted within 2% of the axis span).
   - name: verify_lang2024.png
     role: figure
 
