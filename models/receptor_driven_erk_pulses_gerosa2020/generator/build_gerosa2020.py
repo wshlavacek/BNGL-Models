@@ -305,8 +305,7 @@ RUNTIME = """\
   #  Measured on one core of an Intel Core i5-8500B Mac mini with BioNetGen
   #  2.9.6: 24 s to generate the network and about 6 min for the three ODE
   #  phases. Stiffness sets the cost: rate constants span over nine decades, so
-  #  CVODE factorizes its dense 1007 x 1007 Jacobian often. Do not add
-  #  sparse=>1; on this network that solver returned all zeros, with no error.
+  #  CVODE factorizes its dense 1007 x 1007 Jacobian often.
 """
 
 
