@@ -1,0 +1,568 @@
+begin model
+
+#@title: Ribosome collision quality control (Park and Subramaniam, 2019)
+
+#@description: |
+#  Ribosomes translate one mRNA that contains a stall: up to ten consecutive, slowly
+#  translated codons. A ribosome covers 10 codons. A trailing ribosome that reaches the one
+#  in front of it collides with it, which is represented by a bond between the two. Ribosomes
+#  can terminate early (abort), at a rate that depends on whether they have been hit from the
+#  back, from the front, on both sides or not at all. Choosing which of these four rate
+#  constants are nonzero gives the four models of Fig. 3A in Park and Subramaniam (2019):
+#  traffic jam (TJ), simple abortive termination (SAT), collision-stimulated abortive
+#  termination (CSAT) and collide and abortive termination (CAT). The file is set to CSAT, in
+#  which the leading ribosome of a collision aborts. As the initiation rate increases, the
+#  rate of protein synthesis first rises and then falls, because every extra collision at the
+#  stall removes a ribosome that would have finished. TJ, SAT and CAT show no such fall. With
+#  a single stall codon the fall nearly disappears.
+#  The model is population-based (molecule counts, one mRNA) and simulated network-free.
+
+#@note: |
+#  SHORTENED mRNA. The published mRNA has 650 codons with the stall after codon 400. This one
+#  has 60 codons with the stall after codon 35, so that it runs in under a minute. The rules
+#  and rate constants are the published ones, but the rates of protein synthesis differ:
+#    CSAT  within about 5% up to an initiation rate of 0.125 /s, but with six stall codons 11%
+#          too low at 0.25 /s and about 40% too low at 1 /s, because on a long mRNA the
+#          ribosomes spread out before they reach the stall and collide less often
+#    SAT   too high at all initiation rates, about 3-fold at low ones and 1.6-fold at 1 /s,
+#          because ribosomes have fewer codons on which to abort
+#    TJ, CAT  within about 8%
+#  Do not compare this file with the published curves. generator/build_park2019.py
+#  --full-length writes the 650-codon model, which does reproduce them, with one exception.
+
+#@note: |
+#  The exception is SAT in Fig. 3B at initiation rates of 0.125 and 0.25 /s, where the
+#  published rates of protein synthesis are 5% and 9% higher than those of this model at 650
+#  codons. In the authors' code, a ribosome that aborts at codon 11 marks the start region as
+#  clear even if the next ribosome is already on it. After one such event, which is rare,
+#  ribosomes initiate too often for the rest of the run. A lattice simulation with that rule
+#  covers the published values (see verify_park2019.ipynb). At high initiation rates the rule
+#  also raises the frequencies of collision and abortive termination in the authors' SAT and
+#  CAT runs. Here abortive termination clears the start region only from codons 1 to 10, where
+#  the ribosome covers it.
+
+#@note: |
+#  Transcription, mRNA decay and mRNA cleavage are left out. Their rates are zero in the
+#  simulations of Fig. 3 in Park and Subramaniam (2019), so the cap, the backbone sites and
+#  the poly(A) tail never change there. Fig. 4, on mRNA cleavage, needs them and cannot be
+#  simulated with this file.
+
+#@keyword: |
+#  translation, ribosome stalling, ribosome collision, ribosome-associated quality control,
+#  abortive termination, traffic jam, totally asymmetric simple exclusion process, TASEP,
+#  stochastic, network-free simulation, NFsim, Saccharomyces cerevisiae
+
+#@reference: |
+#  Park H, Subramaniam AR (2019). Inverted translational control of eukaryotic gene
+#  expression by ribosome collisions. PLoS Biol 17(9):e3000396.
+#  doi:10.1371/journal.pbio.3000396
+#  Authors' code: https://github.com/rasilab/ribosome_collisions_yeast
+
+begin parameters
+
+  # Rate constant of translation initiation. It applies to the free start region as a whole
+  # and does not depend on the number of free ribosomes. Park and Subramaniam (2019) vary it
+  # from 2^-8 to 2^0 /s.
+  k_init  0.125  # /s
+
+  # Rate constant of elongation at a normal codon
+  k_elong  10  # /s
+
+  # Rate constant of normal termination at the last codon
+  k_term  1  # /s
+
+  # Rate constant for passing the whole stall, and the number of codons it is spread over
+  # (0 to 10). Each stall codon is translated at n_stall*k_stall, which keeps the mean time
+  # spent at the stall fixed.
+  k_stall  0.1  # /s
+  n_stall  6    # dimensionless
+
+  # Rate constants of abortive termination of a ribosome that has not been hit, was hit from
+  # the back (by a trailing ribosome), from the front (it ran into a leading one), or both.
+  # Fig. 3 in Park and Subramaniam (2019) uses, in this order:
+  #   TJ    0,    0,    0, 0
+  #   SAT   0.02, 0.02, 0, 0
+  #   CSAT  0,    1,    0, 1
+  #   CAT   0,    0,    1, 1
+  k_abort_no_hit     0  # /s
+  k_abort_back_hit   1  # /s
+  k_abort_front_hit  0  # /s
+  k_abort_both_hit   1  # /s
+
+  # One mRNA is followed. The number of ribosomes has no effect as long as some are free;
+  # at most 6 fit on the mRNA.
+  MRNA_0      1    # molecules
+  Ribosome_0  100  # molecules
+
+  # Rate constants of elongation at codons 36 to 45: slow if the codon is in the stall
+  k_elong_c36  if(n_stall>=1,n_stall*k_stall,k_elong)  # /s
+  k_elong_c37  if(n_stall>=2,n_stall*k_stall,k_elong)  # /s
+  k_elong_c38  if(n_stall>=3,n_stall*k_stall,k_elong)  # /s
+  k_elong_c39  if(n_stall>=4,n_stall*k_stall,k_elong)  # /s
+  k_elong_c40  if(n_stall>=5,n_stall*k_stall,k_elong)  # /s
+  k_elong_c41  if(n_stall>=6,n_stall*k_stall,k_elong)  # /s
+  k_elong_c42  if(n_stall>=7,n_stall*k_stall,k_elong)  # /s
+  k_elong_c43  if(n_stall>=8,n_stall*k_stall,k_elong)  # /s
+  k_elong_c44  if(n_stall>=9,n_stall*k_stall,k_elong)  # /s
+  k_elong_c45  if(n_stall>=10,n_stall*k_stall,k_elong)  # /s
+
+end parameters
+
+begin molecule types
+
+  # Ribosome: A site (a), back or mRNA exit side (b), front or mRNA entry side (f)
+  Ribosome(a,b,f)
+
+  # mRNA: start region and codons. Codon i is bound by the A site of the ribosome on it.
+  MRNA(start~clear~blocked,c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12,c13,c14,c15,c16,c17,c18,c19,c20,c21,c22,c23,c24,c25,c26,c27,c28,c29,c30,c31,c32,c33,c34,c35,c36,c37,c38,c39,c40,c41,c42,c43,c44,c45,c46,c47,c48,c49,c50,c51,c52,c53,c54,c55,c56,c57,c58,c59,c60)
+
+  # Full-length and aborted proteins, which only count events
+  Protein()
+  AbortedProtein()
+
+end molecule types
+
+begin seed species
+
+  MRNA(start~clear,c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12,c13,c14,c15,c16,c17,c18,c19,c20,c21,c22,c23,c24,c25,c26,c27,c28,c29,c30,c31,c32,c33,c34,c35,c36,c37,c38,c39,c40,c41,c42,c43,c44,c45,c46,c47,c48,c49,c50,c51,c52,c53,c54,c55,c56,c57,c58,c59,c60) MRNA_0  # molecules
+  Ribosome(a,b,f) Ribosome_0  # molecules
+
+end seed species
+
+begin observables
+
+  # Full-length and aborted proteins made so far. The protein synthesis rate in Park and
+  # Subramaniam (2019) is the first divided by the simulated time.
+  Molecules Obs_Protein         Protein()
+  Molecules Obs_AbortedProtein  AbortedProtein()
+
+  # Ribosomes on the mRNA, and collided pairs of ribosomes
+  Molecules Obs_Ribosome_bound  Ribosome(a!+)
+  Molecules Obs_Collided_pairs  Ribosome(f!1).Ribosome(b!1)
+
+end observables
+
+begin reaction rules
+
+  # Initiation at a free start region, which is then blocked (Eq. 2 in Park and Subramaniam
+  # (2019)). TotalRate: the rate is k_init, not k_init times the number of free ribosomes.
+  R_initiate: Ribosome(a) + MRNA(start~clear,c1) -> Ribosome(a!1).MRNA(start~blocked,c1!1) k_init TotalRate
+
+  # Elongation of a ribosome that is not in a collision. The codon one footprint ahead must be
+  # empty. The step from codon 10 clears the start region (Eqs. 3 and 4; Eq. 4 has codons 9 and
+  # 10, but the text counts from the start codon as 0, and ribosomes could otherwise be 9 codons
+  # apart).
+  R_elongate_c1: Ribosome(a!1,b,f).MRNA(c1!1,c2,c11) -> Ribosome(a!1,b,f).MRNA(c1,c2!1,c11) k_elong
+  R_elongate_c2: Ribosome(a!1,b,f).MRNA(c2!1,c3,c12) -> Ribosome(a!1,b,f).MRNA(c2,c3!1,c12) k_elong
+  R_elongate_c3: Ribosome(a!1,b,f).MRNA(c3!1,c4,c13) -> Ribosome(a!1,b,f).MRNA(c3,c4!1,c13) k_elong
+  R_elongate_c4: Ribosome(a!1,b,f).MRNA(c4!1,c5,c14) -> Ribosome(a!1,b,f).MRNA(c4,c5!1,c14) k_elong
+  R_elongate_c5: Ribosome(a!1,b,f).MRNA(c5!1,c6,c15) -> Ribosome(a!1,b,f).MRNA(c5,c6!1,c15) k_elong
+  R_elongate_c6: Ribosome(a!1,b,f).MRNA(c6!1,c7,c16) -> Ribosome(a!1,b,f).MRNA(c6,c7!1,c16) k_elong
+  R_elongate_c7: Ribosome(a!1,b,f).MRNA(c7!1,c8,c17) -> Ribosome(a!1,b,f).MRNA(c7,c8!1,c17) k_elong
+  R_elongate_c8: Ribosome(a!1,b,f).MRNA(c8!1,c9,c18) -> Ribosome(a!1,b,f).MRNA(c8,c9!1,c18) k_elong
+  R_elongate_c9: Ribosome(a!1,b,f).MRNA(c9!1,c10,c19) -> Ribosome(a!1,b,f).MRNA(c9,c10!1,c19) k_elong
+  R_elongate_c10: Ribosome(a!1,b,f).MRNA(start~blocked,c10!1,c11,c20) -> Ribosome(a!1,b,f).MRNA(start~clear,c10,c11!1,c20) k_elong
+  R_elongate_c11: Ribosome(a!1,b,f).MRNA(c11!1,c12,c21) -> Ribosome(a!1,b,f).MRNA(c11,c12!1,c21) k_elong
+  R_elongate_c12: Ribosome(a!1,b,f).MRNA(c12!1,c13,c22) -> Ribosome(a!1,b,f).MRNA(c12,c13!1,c22) k_elong
+  R_elongate_c13: Ribosome(a!1,b,f).MRNA(c13!1,c14,c23) -> Ribosome(a!1,b,f).MRNA(c13,c14!1,c23) k_elong
+  R_elongate_c14: Ribosome(a!1,b,f).MRNA(c14!1,c15,c24) -> Ribosome(a!1,b,f).MRNA(c14,c15!1,c24) k_elong
+  R_elongate_c15: Ribosome(a!1,b,f).MRNA(c15!1,c16,c25) -> Ribosome(a!1,b,f).MRNA(c15,c16!1,c25) k_elong
+  R_elongate_c16: Ribosome(a!1,b,f).MRNA(c16!1,c17,c26) -> Ribosome(a!1,b,f).MRNA(c16,c17!1,c26) k_elong
+  R_elongate_c17: Ribosome(a!1,b,f).MRNA(c17!1,c18,c27) -> Ribosome(a!1,b,f).MRNA(c17,c18!1,c27) k_elong
+  R_elongate_c18: Ribosome(a!1,b,f).MRNA(c18!1,c19,c28) -> Ribosome(a!1,b,f).MRNA(c18,c19!1,c28) k_elong
+  R_elongate_c19: Ribosome(a!1,b,f).MRNA(c19!1,c20,c29) -> Ribosome(a!1,b,f).MRNA(c19,c20!1,c29) k_elong
+  R_elongate_c20: Ribosome(a!1,b,f).MRNA(c20!1,c21,c30) -> Ribosome(a!1,b,f).MRNA(c20,c21!1,c30) k_elong
+  R_elongate_c21: Ribosome(a!1,b,f).MRNA(c21!1,c22,c31) -> Ribosome(a!1,b,f).MRNA(c21,c22!1,c31) k_elong
+  R_elongate_c22: Ribosome(a!1,b,f).MRNA(c22!1,c23,c32) -> Ribosome(a!1,b,f).MRNA(c22,c23!1,c32) k_elong
+  R_elongate_c23: Ribosome(a!1,b,f).MRNA(c23!1,c24,c33) -> Ribosome(a!1,b,f).MRNA(c23,c24!1,c33) k_elong
+  R_elongate_c24: Ribosome(a!1,b,f).MRNA(c24!1,c25,c34) -> Ribosome(a!1,b,f).MRNA(c24,c25!1,c34) k_elong
+  R_elongate_c25: Ribosome(a!1,b,f).MRNA(c25!1,c26,c35) -> Ribosome(a!1,b,f).MRNA(c25,c26!1,c35) k_elong
+  R_elongate_c26: Ribosome(a!1,b,f).MRNA(c26!1,c27,c36) -> Ribosome(a!1,b,f).MRNA(c26,c27!1,c36) k_elong
+  R_elongate_c27: Ribosome(a!1,b,f).MRNA(c27!1,c28,c37) -> Ribosome(a!1,b,f).MRNA(c27,c28!1,c37) k_elong
+  R_elongate_c28: Ribosome(a!1,b,f).MRNA(c28!1,c29,c38) -> Ribosome(a!1,b,f).MRNA(c28,c29!1,c38) k_elong
+  R_elongate_c29: Ribosome(a!1,b,f).MRNA(c29!1,c30,c39) -> Ribosome(a!1,b,f).MRNA(c29,c30!1,c39) k_elong
+  R_elongate_c30: Ribosome(a!1,b,f).MRNA(c30!1,c31,c40) -> Ribosome(a!1,b,f).MRNA(c30,c31!1,c40) k_elong
+  R_elongate_c31: Ribosome(a!1,b,f).MRNA(c31!1,c32,c41) -> Ribosome(a!1,b,f).MRNA(c31,c32!1,c41) k_elong
+  R_elongate_c32: Ribosome(a!1,b,f).MRNA(c32!1,c33,c42) -> Ribosome(a!1,b,f).MRNA(c32,c33!1,c42) k_elong
+  R_elongate_c33: Ribosome(a!1,b,f).MRNA(c33!1,c34,c43) -> Ribosome(a!1,b,f).MRNA(c33,c34!1,c43) k_elong
+  R_elongate_c34: Ribosome(a!1,b,f).MRNA(c34!1,c35,c44) -> Ribosome(a!1,b,f).MRNA(c34,c35!1,c44) k_elong
+  R_elongate_c35: Ribosome(a!1,b,f).MRNA(c35!1,c36,c45) -> Ribosome(a!1,b,f).MRNA(c35,c36!1,c45) k_elong
+  R_elongate_c36: Ribosome(a!1,b,f).MRNA(c36!1,c37,c46) -> Ribosome(a!1,b,f).MRNA(c36,c37!1,c46) k_elong_c36
+  R_elongate_c37: Ribosome(a!1,b,f).MRNA(c37!1,c38,c47) -> Ribosome(a!1,b,f).MRNA(c37,c38!1,c47) k_elong_c37
+  R_elongate_c38: Ribosome(a!1,b,f).MRNA(c38!1,c39,c48) -> Ribosome(a!1,b,f).MRNA(c38,c39!1,c48) k_elong_c38
+  R_elongate_c39: Ribosome(a!1,b,f).MRNA(c39!1,c40,c49) -> Ribosome(a!1,b,f).MRNA(c39,c40!1,c49) k_elong_c39
+  R_elongate_c40: Ribosome(a!1,b,f).MRNA(c40!1,c41,c50) -> Ribosome(a!1,b,f).MRNA(c40,c41!1,c50) k_elong_c40
+  R_elongate_c41: Ribosome(a!1,b,f).MRNA(c41!1,c42,c51) -> Ribosome(a!1,b,f).MRNA(c41,c42!1,c51) k_elong_c41
+  R_elongate_c42: Ribosome(a!1,b,f).MRNA(c42!1,c43,c52) -> Ribosome(a!1,b,f).MRNA(c42,c43!1,c52) k_elong_c42
+  R_elongate_c43: Ribosome(a!1,b,f).MRNA(c43!1,c44,c53) -> Ribosome(a!1,b,f).MRNA(c43,c44!1,c53) k_elong_c43
+  R_elongate_c44: Ribosome(a!1,b,f).MRNA(c44!1,c45,c54) -> Ribosome(a!1,b,f).MRNA(c44,c45!1,c54) k_elong_c44
+  R_elongate_c45: Ribosome(a!1,b,f).MRNA(c45!1,c46,c55) -> Ribosome(a!1,b,f).MRNA(c45,c46!1,c55) k_elong_c45
+  R_elongate_c46: Ribosome(a!1,b,f).MRNA(c46!1,c47,c56) -> Ribosome(a!1,b,f).MRNA(c46,c47!1,c56) k_elong
+  R_elongate_c47: Ribosome(a!1,b,f).MRNA(c47!1,c48,c57) -> Ribosome(a!1,b,f).MRNA(c47,c48!1,c57) k_elong
+  R_elongate_c48: Ribosome(a!1,b,f).MRNA(c48!1,c49,c58) -> Ribosome(a!1,b,f).MRNA(c48,c49!1,c58) k_elong
+  R_elongate_c49: Ribosome(a!1,b,f).MRNA(c49!1,c50,c59) -> Ribosome(a!1,b,f).MRNA(c49,c50!1,c59) k_elong
+  R_elongate_c50: Ribosome(a!1,b,f).MRNA(c50!1,c51,c60) -> Ribosome(a!1,b,f).MRNA(c50,c51!1,c60) k_elong
+  R_elongate_c51: Ribosome(a!1,b,f).MRNA(c51!1,c52) -> Ribosome(a!1,b,f).MRNA(c51,c52!1) k_elong
+  R_elongate_c52: Ribosome(a!1,b,f).MRNA(c52!1,c53) -> Ribosome(a!1,b,f).MRNA(c52,c53!1) k_elong
+  R_elongate_c53: Ribosome(a!1,b,f).MRNA(c53!1,c54) -> Ribosome(a!1,b,f).MRNA(c53,c54!1) k_elong
+  R_elongate_c54: Ribosome(a!1,b,f).MRNA(c54!1,c55) -> Ribosome(a!1,b,f).MRNA(c54,c55!1) k_elong
+  R_elongate_c55: Ribosome(a!1,b,f).MRNA(c55!1,c56) -> Ribosome(a!1,b,f).MRNA(c55,c56!1) k_elong
+  R_elongate_c56: Ribosome(a!1,b,f).MRNA(c56!1,c57) -> Ribosome(a!1,b,f).MRNA(c56,c57!1) k_elong
+  R_elongate_c57: Ribosome(a!1,b,f).MRNA(c57!1,c58) -> Ribosome(a!1,b,f).MRNA(c57,c58!1) k_elong
+  R_elongate_c58: Ribosome(a!1,b,f).MRNA(c58!1,c59) -> Ribosome(a!1,b,f).MRNA(c58,c59!1) k_elong
+  R_elongate_c59: Ribosome(a!1,b,f).MRNA(c59!1,c60) -> Ribosome(a!1,b,f).MRNA(c59,c60!1) k_elong
+
+  # Elongation of a ribosome that was hit from the back; the collision bond breaks (Eq. 5).
+  R_elongate_hit_c11: Ribosome(a!1,b!4,f).MRNA(c1!2,c11!1,c12,c21).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c1!2,c11,c12!1,c21).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c12: Ribosome(a!1,b!4,f).MRNA(c2!2,c12!1,c13,c22).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c2!2,c12,c13!1,c22).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c13: Ribosome(a!1,b!4,f).MRNA(c3!2,c13!1,c14,c23).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c3!2,c13,c14!1,c23).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c14: Ribosome(a!1,b!4,f).MRNA(c4!2,c14!1,c15,c24).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c4!2,c14,c15!1,c24).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c15: Ribosome(a!1,b!4,f).MRNA(c5!2,c15!1,c16,c25).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c5!2,c15,c16!1,c25).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c16: Ribosome(a!1,b!4,f).MRNA(c6!2,c16!1,c17,c26).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c6!2,c16,c17!1,c26).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c17: Ribosome(a!1,b!4,f).MRNA(c7!2,c17!1,c18,c27).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c7!2,c17,c18!1,c27).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c18: Ribosome(a!1,b!4,f).MRNA(c8!2,c18!1,c19,c28).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c8!2,c18,c19!1,c28).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c19: Ribosome(a!1,b!4,f).MRNA(c9!2,c19!1,c20,c29).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c9!2,c19,c20!1,c29).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c20: Ribosome(a!1,b!4,f).MRNA(c10!2,c20!1,c21,c30).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c10!2,c20,c21!1,c30).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c21: Ribosome(a!1,b!4,f).MRNA(c11!2,c21!1,c22,c31).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c11!2,c21,c22!1,c31).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c22: Ribosome(a!1,b!4,f).MRNA(c12!2,c22!1,c23,c32).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c12!2,c22,c23!1,c32).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c23: Ribosome(a!1,b!4,f).MRNA(c13!2,c23!1,c24,c33).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c13!2,c23,c24!1,c33).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c24: Ribosome(a!1,b!4,f).MRNA(c14!2,c24!1,c25,c34).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c14!2,c24,c25!1,c34).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c25: Ribosome(a!1,b!4,f).MRNA(c15!2,c25!1,c26,c35).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c15!2,c25,c26!1,c35).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c26: Ribosome(a!1,b!4,f).MRNA(c16!2,c26!1,c27,c36).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c16!2,c26,c27!1,c36).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c27: Ribosome(a!1,b!4,f).MRNA(c17!2,c27!1,c28,c37).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c17!2,c27,c28!1,c37).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c28: Ribosome(a!1,b!4,f).MRNA(c18!2,c28!1,c29,c38).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c18!2,c28,c29!1,c38).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c29: Ribosome(a!1,b!4,f).MRNA(c19!2,c29!1,c30,c39).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c19!2,c29,c30!1,c39).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c30: Ribosome(a!1,b!4,f).MRNA(c20!2,c30!1,c31,c40).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c20!2,c30,c31!1,c40).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c31: Ribosome(a!1,b!4,f).MRNA(c21!2,c31!1,c32,c41).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c21!2,c31,c32!1,c41).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c32: Ribosome(a!1,b!4,f).MRNA(c22!2,c32!1,c33,c42).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c22!2,c32,c33!1,c42).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c33: Ribosome(a!1,b!4,f).MRNA(c23!2,c33!1,c34,c43).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c23!2,c33,c34!1,c43).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c34: Ribosome(a!1,b!4,f).MRNA(c24!2,c34!1,c35,c44).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c24!2,c34,c35!1,c44).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c35: Ribosome(a!1,b!4,f).MRNA(c25!2,c35!1,c36,c45).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c25!2,c35,c36!1,c45).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c36: Ribosome(a!1,b!4,f).MRNA(c26!2,c36!1,c37,c46).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c26!2,c36,c37!1,c46).Ribosome(a!2,f) k_elong_c36
+  R_elongate_hit_c37: Ribosome(a!1,b!4,f).MRNA(c27!2,c37!1,c38,c47).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c27!2,c37,c38!1,c47).Ribosome(a!2,f) k_elong_c37
+  R_elongate_hit_c38: Ribosome(a!1,b!4,f).MRNA(c28!2,c38!1,c39,c48).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c28!2,c38,c39!1,c48).Ribosome(a!2,f) k_elong_c38
+  R_elongate_hit_c39: Ribosome(a!1,b!4,f).MRNA(c29!2,c39!1,c40,c49).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c29!2,c39,c40!1,c49).Ribosome(a!2,f) k_elong_c39
+  R_elongate_hit_c40: Ribosome(a!1,b!4,f).MRNA(c30!2,c40!1,c41,c50).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c30!2,c40,c41!1,c50).Ribosome(a!2,f) k_elong_c40
+  R_elongate_hit_c41: Ribosome(a!1,b!4,f).MRNA(c31!2,c41!1,c42,c51).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c31!2,c41,c42!1,c51).Ribosome(a!2,f) k_elong_c41
+  R_elongate_hit_c42: Ribosome(a!1,b!4,f).MRNA(c32!2,c42!1,c43,c52).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c32!2,c42,c43!1,c52).Ribosome(a!2,f) k_elong_c42
+  R_elongate_hit_c43: Ribosome(a!1,b!4,f).MRNA(c33!2,c43!1,c44,c53).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c33!2,c43,c44!1,c53).Ribosome(a!2,f) k_elong_c43
+  R_elongate_hit_c44: Ribosome(a!1,b!4,f).MRNA(c34!2,c44!1,c45,c54).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c34!2,c44,c45!1,c54).Ribosome(a!2,f) k_elong_c44
+  R_elongate_hit_c45: Ribosome(a!1,b!4,f).MRNA(c35!2,c45!1,c46,c55).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c35!2,c45,c46!1,c55).Ribosome(a!2,f) k_elong_c45
+  R_elongate_hit_c46: Ribosome(a!1,b!4,f).MRNA(c36!2,c46!1,c47,c56).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c36!2,c46,c47!1,c56).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c47: Ribosome(a!1,b!4,f).MRNA(c37!2,c47!1,c48,c57).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c37!2,c47,c48!1,c57).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c48: Ribosome(a!1,b!4,f).MRNA(c38!2,c48!1,c49,c58).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c38!2,c48,c49!1,c58).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c49: Ribosome(a!1,b!4,f).MRNA(c39!2,c49!1,c50,c59).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c39!2,c49,c50!1,c59).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c50: Ribosome(a!1,b!4,f).MRNA(c40!2,c50!1,c51,c60).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c40!2,c50,c51!1,c60).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c51: Ribosome(a!1,b!4,f).MRNA(c41!2,c51!1,c52).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c41!2,c51,c52!1).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c52: Ribosome(a!1,b!4,f).MRNA(c42!2,c52!1,c53).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c42!2,c52,c53!1).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c53: Ribosome(a!1,b!4,f).MRNA(c43!2,c53!1,c54).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c43!2,c53,c54!1).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c54: Ribosome(a!1,b!4,f).MRNA(c44!2,c54!1,c55).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c44!2,c54,c55!1).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c55: Ribosome(a!1,b!4,f).MRNA(c45!2,c55!1,c56).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c45!2,c55,c56!1).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c56: Ribosome(a!1,b!4,f).MRNA(c46!2,c56!1,c57).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c46!2,c56,c57!1).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c57: Ribosome(a!1,b!4,f).MRNA(c47!2,c57!1,c58).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c47!2,c57,c58!1).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c58: Ribosome(a!1,b!4,f).MRNA(c48!2,c58!1,c59).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c48!2,c58,c59!1).Ribosome(a!2,f) k_elong
+  R_elongate_hit_c59: Ribosome(a!1,b!4,f).MRNA(c49!2,c59!1,c60).Ribosome(a!2,f!4) -> Ribosome(a!1,b,f).MRNA(c49!2,c59,c60!1).Ribosome(a!2,f) k_elong
+
+  # Normal termination, without and with a collided ribosome behind (Eqs. 6 and 7).
+  R_terminate: Ribosome(a!1,b,f).MRNA(c60!1) -> Ribosome(a,b,f) + MRNA(c60) + Protein() k_term
+  R_terminate_hit: Ribosome(a!1,b!4,f).MRNA(c50!2,c60!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c50!2,c60).Ribosome(a!2,f) + Protein() k_term
+
+  # Collision of a ribosome with one exactly one footprint ahead. The rate constant is that of the
+  # elongation step that is blocked (Eq. 8).
+  R_collide_c1: Ribosome(a!1,f).MRNA(c1!1,c11!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c1!1,c11!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c2: Ribosome(a!1,f).MRNA(c2!1,c12!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c2!1,c12!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c3: Ribosome(a!1,f).MRNA(c3!1,c13!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c3!1,c13!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c4: Ribosome(a!1,f).MRNA(c4!1,c14!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c4!1,c14!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c5: Ribosome(a!1,f).MRNA(c5!1,c15!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c5!1,c15!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c6: Ribosome(a!1,f).MRNA(c6!1,c16!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c6!1,c16!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c7: Ribosome(a!1,f).MRNA(c7!1,c17!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c7!1,c17!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c8: Ribosome(a!1,f).MRNA(c8!1,c18!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c8!1,c18!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c9: Ribosome(a!1,f).MRNA(c9!1,c19!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c9!1,c19!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c10: Ribosome(a!1,f).MRNA(c10!1,c20!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c10!1,c20!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c11: Ribosome(a!1,f).MRNA(c11!1,c21!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c11!1,c21!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c12: Ribosome(a!1,f).MRNA(c12!1,c22!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c12!1,c22!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c13: Ribosome(a!1,f).MRNA(c13!1,c23!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c13!1,c23!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c14: Ribosome(a!1,f).MRNA(c14!1,c24!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c14!1,c24!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c15: Ribosome(a!1,f).MRNA(c15!1,c25!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c15!1,c25!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c16: Ribosome(a!1,f).MRNA(c16!1,c26!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c16!1,c26!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c17: Ribosome(a!1,f).MRNA(c17!1,c27!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c17!1,c27!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c18: Ribosome(a!1,f).MRNA(c18!1,c28!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c18!1,c28!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c19: Ribosome(a!1,f).MRNA(c19!1,c29!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c19!1,c29!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c20: Ribosome(a!1,f).MRNA(c20!1,c30!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c20!1,c30!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c21: Ribosome(a!1,f).MRNA(c21!1,c31!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c21!1,c31!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c22: Ribosome(a!1,f).MRNA(c22!1,c32!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c22!1,c32!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c23: Ribosome(a!1,f).MRNA(c23!1,c33!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c23!1,c33!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c24: Ribosome(a!1,f).MRNA(c24!1,c34!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c24!1,c34!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c25: Ribosome(a!1,f).MRNA(c25!1,c35!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c25!1,c35!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c26: Ribosome(a!1,f).MRNA(c26!1,c36!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c26!1,c36!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c27: Ribosome(a!1,f).MRNA(c27!1,c37!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c27!1,c37!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c28: Ribosome(a!1,f).MRNA(c28!1,c38!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c28!1,c38!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c29: Ribosome(a!1,f).MRNA(c29!1,c39!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c29!1,c39!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c30: Ribosome(a!1,f).MRNA(c30!1,c40!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c30!1,c40!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c31: Ribosome(a!1,f).MRNA(c31!1,c41!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c31!1,c41!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c32: Ribosome(a!1,f).MRNA(c32!1,c42!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c32!1,c42!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c33: Ribosome(a!1,f).MRNA(c33!1,c43!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c33!1,c43!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c34: Ribosome(a!1,f).MRNA(c34!1,c44!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c34!1,c44!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c35: Ribosome(a!1,f).MRNA(c35!1,c45!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c35!1,c45!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c36: Ribosome(a!1,f).MRNA(c36!1,c46!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c36!1,c46!3).Ribosome(a!3,b!5) k_elong_c36
+  R_collide_c37: Ribosome(a!1,f).MRNA(c37!1,c47!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c37!1,c47!3).Ribosome(a!3,b!5) k_elong_c37
+  R_collide_c38: Ribosome(a!1,f).MRNA(c38!1,c48!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c38!1,c48!3).Ribosome(a!3,b!5) k_elong_c38
+  R_collide_c39: Ribosome(a!1,f).MRNA(c39!1,c49!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c39!1,c49!3).Ribosome(a!3,b!5) k_elong_c39
+  R_collide_c40: Ribosome(a!1,f).MRNA(c40!1,c50!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c40!1,c50!3).Ribosome(a!3,b!5) k_elong_c40
+  R_collide_c41: Ribosome(a!1,f).MRNA(c41!1,c51!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c41!1,c51!3).Ribosome(a!3,b!5) k_elong_c41
+  R_collide_c42: Ribosome(a!1,f).MRNA(c42!1,c52!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c42!1,c52!3).Ribosome(a!3,b!5) k_elong_c42
+  R_collide_c43: Ribosome(a!1,f).MRNA(c43!1,c53!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c43!1,c53!3).Ribosome(a!3,b!5) k_elong_c43
+  R_collide_c44: Ribosome(a!1,f).MRNA(c44!1,c54!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c44!1,c54!3).Ribosome(a!3,b!5) k_elong_c44
+  R_collide_c45: Ribosome(a!1,f).MRNA(c45!1,c55!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c45!1,c55!3).Ribosome(a!3,b!5) k_elong_c45
+  R_collide_c46: Ribosome(a!1,f).MRNA(c46!1,c56!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c46!1,c56!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c47: Ribosome(a!1,f).MRNA(c47!1,c57!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c47!1,c57!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c48: Ribosome(a!1,f).MRNA(c48!1,c58!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c48!1,c58!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c49: Ribosome(a!1,f).MRNA(c49!1,c59!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c49!1,c59!3).Ribosome(a!3,b!5) k_elong
+  R_collide_c50: Ribosome(a!1,f).MRNA(c50!1,c60!3).Ribosome(a!3,b) -> Ribosome(a!1,f!5).MRNA(c50!1,c60!3).Ribosome(a!3,b!5) k_elong
+
+  # Abortive termination of a ribosome that has not been hit (Eq. 16). Within the first 10 codons
+  # this also clears the start region (not in Eq. 16).
+  R_abort_no_hit_c1: Ribosome(a!1,b,f).MRNA(start~blocked,c1!1) -> Ribosome(a,b,f) + MRNA(start~clear,c1) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c2: Ribosome(a!1,b,f).MRNA(start~blocked,c2!1) -> Ribosome(a,b,f) + MRNA(start~clear,c2) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c3: Ribosome(a!1,b,f).MRNA(start~blocked,c3!1) -> Ribosome(a,b,f) + MRNA(start~clear,c3) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c4: Ribosome(a!1,b,f).MRNA(start~blocked,c4!1) -> Ribosome(a,b,f) + MRNA(start~clear,c4) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c5: Ribosome(a!1,b,f).MRNA(start~blocked,c5!1) -> Ribosome(a,b,f) + MRNA(start~clear,c5) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c6: Ribosome(a!1,b,f).MRNA(start~blocked,c6!1) -> Ribosome(a,b,f) + MRNA(start~clear,c6) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c7: Ribosome(a!1,b,f).MRNA(start~blocked,c7!1) -> Ribosome(a,b,f) + MRNA(start~clear,c7) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c8: Ribosome(a!1,b,f).MRNA(start~blocked,c8!1) -> Ribosome(a,b,f) + MRNA(start~clear,c8) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c9: Ribosome(a!1,b,f).MRNA(start~blocked,c9!1) -> Ribosome(a,b,f) + MRNA(start~clear,c9) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c10: Ribosome(a!1,b,f).MRNA(start~blocked,c10!1) -> Ribosome(a,b,f) + MRNA(start~clear,c10) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c11: Ribosome(a!1,b,f).MRNA(c11!1) -> Ribosome(a,b,f) + MRNA(c11) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c12: Ribosome(a!1,b,f).MRNA(c12!1) -> Ribosome(a,b,f) + MRNA(c12) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c13: Ribosome(a!1,b,f).MRNA(c13!1) -> Ribosome(a,b,f) + MRNA(c13) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c14: Ribosome(a!1,b,f).MRNA(c14!1) -> Ribosome(a,b,f) + MRNA(c14) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c15: Ribosome(a!1,b,f).MRNA(c15!1) -> Ribosome(a,b,f) + MRNA(c15) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c16: Ribosome(a!1,b,f).MRNA(c16!1) -> Ribosome(a,b,f) + MRNA(c16) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c17: Ribosome(a!1,b,f).MRNA(c17!1) -> Ribosome(a,b,f) + MRNA(c17) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c18: Ribosome(a!1,b,f).MRNA(c18!1) -> Ribosome(a,b,f) + MRNA(c18) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c19: Ribosome(a!1,b,f).MRNA(c19!1) -> Ribosome(a,b,f) + MRNA(c19) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c20: Ribosome(a!1,b,f).MRNA(c20!1) -> Ribosome(a,b,f) + MRNA(c20) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c21: Ribosome(a!1,b,f).MRNA(c21!1) -> Ribosome(a,b,f) + MRNA(c21) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c22: Ribosome(a!1,b,f).MRNA(c22!1) -> Ribosome(a,b,f) + MRNA(c22) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c23: Ribosome(a!1,b,f).MRNA(c23!1) -> Ribosome(a,b,f) + MRNA(c23) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c24: Ribosome(a!1,b,f).MRNA(c24!1) -> Ribosome(a,b,f) + MRNA(c24) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c25: Ribosome(a!1,b,f).MRNA(c25!1) -> Ribosome(a,b,f) + MRNA(c25) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c26: Ribosome(a!1,b,f).MRNA(c26!1) -> Ribosome(a,b,f) + MRNA(c26) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c27: Ribosome(a!1,b,f).MRNA(c27!1) -> Ribosome(a,b,f) + MRNA(c27) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c28: Ribosome(a!1,b,f).MRNA(c28!1) -> Ribosome(a,b,f) + MRNA(c28) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c29: Ribosome(a!1,b,f).MRNA(c29!1) -> Ribosome(a,b,f) + MRNA(c29) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c30: Ribosome(a!1,b,f).MRNA(c30!1) -> Ribosome(a,b,f) + MRNA(c30) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c31: Ribosome(a!1,b,f).MRNA(c31!1) -> Ribosome(a,b,f) + MRNA(c31) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c32: Ribosome(a!1,b,f).MRNA(c32!1) -> Ribosome(a,b,f) + MRNA(c32) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c33: Ribosome(a!1,b,f).MRNA(c33!1) -> Ribosome(a,b,f) + MRNA(c33) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c34: Ribosome(a!1,b,f).MRNA(c34!1) -> Ribosome(a,b,f) + MRNA(c34) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c35: Ribosome(a!1,b,f).MRNA(c35!1) -> Ribosome(a,b,f) + MRNA(c35) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c36: Ribosome(a!1,b,f).MRNA(c36!1) -> Ribosome(a,b,f) + MRNA(c36) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c37: Ribosome(a!1,b,f).MRNA(c37!1) -> Ribosome(a,b,f) + MRNA(c37) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c38: Ribosome(a!1,b,f).MRNA(c38!1) -> Ribosome(a,b,f) + MRNA(c38) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c39: Ribosome(a!1,b,f).MRNA(c39!1) -> Ribosome(a,b,f) + MRNA(c39) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c40: Ribosome(a!1,b,f).MRNA(c40!1) -> Ribosome(a,b,f) + MRNA(c40) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c41: Ribosome(a!1,b,f).MRNA(c41!1) -> Ribosome(a,b,f) + MRNA(c41) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c42: Ribosome(a!1,b,f).MRNA(c42!1) -> Ribosome(a,b,f) + MRNA(c42) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c43: Ribosome(a!1,b,f).MRNA(c43!1) -> Ribosome(a,b,f) + MRNA(c43) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c44: Ribosome(a!1,b,f).MRNA(c44!1) -> Ribosome(a,b,f) + MRNA(c44) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c45: Ribosome(a!1,b,f).MRNA(c45!1) -> Ribosome(a,b,f) + MRNA(c45) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c46: Ribosome(a!1,b,f).MRNA(c46!1) -> Ribosome(a,b,f) + MRNA(c46) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c47: Ribosome(a!1,b,f).MRNA(c47!1) -> Ribosome(a,b,f) + MRNA(c47) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c48: Ribosome(a!1,b,f).MRNA(c48!1) -> Ribosome(a,b,f) + MRNA(c48) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c49: Ribosome(a!1,b,f).MRNA(c49!1) -> Ribosome(a,b,f) + MRNA(c49) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c50: Ribosome(a!1,b,f).MRNA(c50!1) -> Ribosome(a,b,f) + MRNA(c50) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c51: Ribosome(a!1,b,f).MRNA(c51!1) -> Ribosome(a,b,f) + MRNA(c51) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c52: Ribosome(a!1,b,f).MRNA(c52!1) -> Ribosome(a,b,f) + MRNA(c52) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c53: Ribosome(a!1,b,f).MRNA(c53!1) -> Ribosome(a,b,f) + MRNA(c53) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c54: Ribosome(a!1,b,f).MRNA(c54!1) -> Ribosome(a,b,f) + MRNA(c54) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c55: Ribosome(a!1,b,f).MRNA(c55!1) -> Ribosome(a,b,f) + MRNA(c55) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c56: Ribosome(a!1,b,f).MRNA(c56!1) -> Ribosome(a,b,f) + MRNA(c56) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c57: Ribosome(a!1,b,f).MRNA(c57!1) -> Ribosome(a,b,f) + MRNA(c57) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c58: Ribosome(a!1,b,f).MRNA(c58!1) -> Ribosome(a,b,f) + MRNA(c58) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c59: Ribosome(a!1,b,f).MRNA(c59!1) -> Ribosome(a,b,f) + MRNA(c59) + AbortedProtein() k_abort_no_hit
+  R_abort_no_hit_c60: Ribosome(a!1,b,f).MRNA(c60!1) -> Ribosome(a,b,f) + MRNA(c60) + AbortedProtein() k_abort_no_hit
+
+  # Abortive termination of a ribosome hit from the back, the leading one of a collision (Eq. 17).
+  R_abort_back_hit_c11: Ribosome(a!1,b!4,f).MRNA(c1!2,c11!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c1!2,c11).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c12: Ribosome(a!1,b!4,f).MRNA(c2!2,c12!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c2!2,c12).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c13: Ribosome(a!1,b!4,f).MRNA(c3!2,c13!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c3!2,c13).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c14: Ribosome(a!1,b!4,f).MRNA(c4!2,c14!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c4!2,c14).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c15: Ribosome(a!1,b!4,f).MRNA(c5!2,c15!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c5!2,c15).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c16: Ribosome(a!1,b!4,f).MRNA(c6!2,c16!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c6!2,c16).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c17: Ribosome(a!1,b!4,f).MRNA(c7!2,c17!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c7!2,c17).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c18: Ribosome(a!1,b!4,f).MRNA(c8!2,c18!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c8!2,c18).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c19: Ribosome(a!1,b!4,f).MRNA(c9!2,c19!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c9!2,c19).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c20: Ribosome(a!1,b!4,f).MRNA(c10!2,c20!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c10!2,c20).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c21: Ribosome(a!1,b!4,f).MRNA(c11!2,c21!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c11!2,c21).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c22: Ribosome(a!1,b!4,f).MRNA(c12!2,c22!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c12!2,c22).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c23: Ribosome(a!1,b!4,f).MRNA(c13!2,c23!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c13!2,c23).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c24: Ribosome(a!1,b!4,f).MRNA(c14!2,c24!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c14!2,c24).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c25: Ribosome(a!1,b!4,f).MRNA(c15!2,c25!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c15!2,c25).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c26: Ribosome(a!1,b!4,f).MRNA(c16!2,c26!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c16!2,c26).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c27: Ribosome(a!1,b!4,f).MRNA(c17!2,c27!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c17!2,c27).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c28: Ribosome(a!1,b!4,f).MRNA(c18!2,c28!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c18!2,c28).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c29: Ribosome(a!1,b!4,f).MRNA(c19!2,c29!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c19!2,c29).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c30: Ribosome(a!1,b!4,f).MRNA(c20!2,c30!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c20!2,c30).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c31: Ribosome(a!1,b!4,f).MRNA(c21!2,c31!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c21!2,c31).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c32: Ribosome(a!1,b!4,f).MRNA(c22!2,c32!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c22!2,c32).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c33: Ribosome(a!1,b!4,f).MRNA(c23!2,c33!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c23!2,c33).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c34: Ribosome(a!1,b!4,f).MRNA(c24!2,c34!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c24!2,c34).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c35: Ribosome(a!1,b!4,f).MRNA(c25!2,c35!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c25!2,c35).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c36: Ribosome(a!1,b!4,f).MRNA(c26!2,c36!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c26!2,c36).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c37: Ribosome(a!1,b!4,f).MRNA(c27!2,c37!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c27!2,c37).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c38: Ribosome(a!1,b!4,f).MRNA(c28!2,c38!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c28!2,c38).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c39: Ribosome(a!1,b!4,f).MRNA(c29!2,c39!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c29!2,c39).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c40: Ribosome(a!1,b!4,f).MRNA(c30!2,c40!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c30!2,c40).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c41: Ribosome(a!1,b!4,f).MRNA(c31!2,c41!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c31!2,c41).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c42: Ribosome(a!1,b!4,f).MRNA(c32!2,c42!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c32!2,c42).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c43: Ribosome(a!1,b!4,f).MRNA(c33!2,c43!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c33!2,c43).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c44: Ribosome(a!1,b!4,f).MRNA(c34!2,c44!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c34!2,c44).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c45: Ribosome(a!1,b!4,f).MRNA(c35!2,c45!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c35!2,c45).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c46: Ribosome(a!1,b!4,f).MRNA(c36!2,c46!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c36!2,c46).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c47: Ribosome(a!1,b!4,f).MRNA(c37!2,c47!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c37!2,c47).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c48: Ribosome(a!1,b!4,f).MRNA(c38!2,c48!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c38!2,c48).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c49: Ribosome(a!1,b!4,f).MRNA(c39!2,c49!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c39!2,c49).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c50: Ribosome(a!1,b!4,f).MRNA(c40!2,c50!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c40!2,c50).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c51: Ribosome(a!1,b!4,f).MRNA(c41!2,c51!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c41!2,c51).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c52: Ribosome(a!1,b!4,f).MRNA(c42!2,c52!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c42!2,c52).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c53: Ribosome(a!1,b!4,f).MRNA(c43!2,c53!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c43!2,c53).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c54: Ribosome(a!1,b!4,f).MRNA(c44!2,c54!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c44!2,c54).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c55: Ribosome(a!1,b!4,f).MRNA(c45!2,c55!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c45!2,c55).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c56: Ribosome(a!1,b!4,f).MRNA(c46!2,c56!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c46!2,c56).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c57: Ribosome(a!1,b!4,f).MRNA(c47!2,c57!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c47!2,c57).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c58: Ribosome(a!1,b!4,f).MRNA(c48!2,c58!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c48!2,c58).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c59: Ribosome(a!1,b!4,f).MRNA(c49!2,c59!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c49!2,c59).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+  R_abort_back_hit_c60: Ribosome(a!1,b!4,f).MRNA(c50!2,c60!1).Ribosome(a!2,f!4) -> Ribosome(a,b,f) + MRNA(c50!2,c60).Ribosome(a!2,f) + AbortedProtein() k_abort_back_hit
+
+  # Abortive termination of a ribosome hit from the front, the trailing one of a collision (Eq.
+  # 18, whose product should read R(a!3,b), not R(a!3,f)).
+  R_abort_front_hit_c1: Ribosome(a!1,b,f!5).MRNA(start~blocked,c1!1,c11!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c1,c11!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c2: Ribosome(a!1,b,f!5).MRNA(start~blocked,c2!1,c12!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c2,c12!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c3: Ribosome(a!1,b,f!5).MRNA(start~blocked,c3!1,c13!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c3,c13!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c4: Ribosome(a!1,b,f!5).MRNA(start~blocked,c4!1,c14!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c4,c14!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c5: Ribosome(a!1,b,f!5).MRNA(start~blocked,c5!1,c15!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c5,c15!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c6: Ribosome(a!1,b,f!5).MRNA(start~blocked,c6!1,c16!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c6,c16!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c7: Ribosome(a!1,b,f!5).MRNA(start~blocked,c7!1,c17!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c7,c17!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c8: Ribosome(a!1,b,f!5).MRNA(start~blocked,c8!1,c18!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c8,c18!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c9: Ribosome(a!1,b,f!5).MRNA(start~blocked,c9!1,c19!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c9,c19!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c10: Ribosome(a!1,b,f!5).MRNA(start~blocked,c10!1,c20!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(start~clear,c10,c20!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c11: Ribosome(a!1,b,f!5).MRNA(c11!1,c21!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c11,c21!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c12: Ribosome(a!1,b,f!5).MRNA(c12!1,c22!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c12,c22!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c13: Ribosome(a!1,b,f!5).MRNA(c13!1,c23!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c13,c23!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c14: Ribosome(a!1,b,f!5).MRNA(c14!1,c24!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c14,c24!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c15: Ribosome(a!1,b,f!5).MRNA(c15!1,c25!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c15,c25!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c16: Ribosome(a!1,b,f!5).MRNA(c16!1,c26!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c16,c26!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c17: Ribosome(a!1,b,f!5).MRNA(c17!1,c27!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c17,c27!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c18: Ribosome(a!1,b,f!5).MRNA(c18!1,c28!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c18,c28!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c19: Ribosome(a!1,b,f!5).MRNA(c19!1,c29!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c19,c29!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c20: Ribosome(a!1,b,f!5).MRNA(c20!1,c30!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c20,c30!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c21: Ribosome(a!1,b,f!5).MRNA(c21!1,c31!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c21,c31!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c22: Ribosome(a!1,b,f!5).MRNA(c22!1,c32!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c22,c32!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c23: Ribosome(a!1,b,f!5).MRNA(c23!1,c33!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c23,c33!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c24: Ribosome(a!1,b,f!5).MRNA(c24!1,c34!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c24,c34!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c25: Ribosome(a!1,b,f!5).MRNA(c25!1,c35!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c25,c35!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c26: Ribosome(a!1,b,f!5).MRNA(c26!1,c36!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c26,c36!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c27: Ribosome(a!1,b,f!5).MRNA(c27!1,c37!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c27,c37!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c28: Ribosome(a!1,b,f!5).MRNA(c28!1,c38!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c28,c38!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c29: Ribosome(a!1,b,f!5).MRNA(c29!1,c39!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c29,c39!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c30: Ribosome(a!1,b,f!5).MRNA(c30!1,c40!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c30,c40!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c31: Ribosome(a!1,b,f!5).MRNA(c31!1,c41!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c31,c41!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c32: Ribosome(a!1,b,f!5).MRNA(c32!1,c42!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c32,c42!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c33: Ribosome(a!1,b,f!5).MRNA(c33!1,c43!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c33,c43!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c34: Ribosome(a!1,b,f!5).MRNA(c34!1,c44!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c34,c44!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c35: Ribosome(a!1,b,f!5).MRNA(c35!1,c45!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c35,c45!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c36: Ribosome(a!1,b,f!5).MRNA(c36!1,c46!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c36,c46!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c37: Ribosome(a!1,b,f!5).MRNA(c37!1,c47!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c37,c47!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c38: Ribosome(a!1,b,f!5).MRNA(c38!1,c48!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c38,c48!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c39: Ribosome(a!1,b,f!5).MRNA(c39!1,c49!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c39,c49!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c40: Ribosome(a!1,b,f!5).MRNA(c40!1,c50!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c40,c50!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c41: Ribosome(a!1,b,f!5).MRNA(c41!1,c51!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c41,c51!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c42: Ribosome(a!1,b,f!5).MRNA(c42!1,c52!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c42,c52!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c43: Ribosome(a!1,b,f!5).MRNA(c43!1,c53!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c43,c53!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c44: Ribosome(a!1,b,f!5).MRNA(c44!1,c54!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c44,c54!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c45: Ribosome(a!1,b,f!5).MRNA(c45!1,c55!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c45,c55!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c46: Ribosome(a!1,b,f!5).MRNA(c46!1,c56!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c46,c56!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c47: Ribosome(a!1,b,f!5).MRNA(c47!1,c57!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c47,c57!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c48: Ribosome(a!1,b,f!5).MRNA(c48!1,c58!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c48,c58!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c49: Ribosome(a!1,b,f!5).MRNA(c49!1,c59!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c49,c59!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+  R_abort_front_hit_c50: Ribosome(a!1,b,f!5).MRNA(c50!1,c60!3).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c50,c60!3).Ribosome(a!3,b) + AbortedProtein() k_abort_front_hit
+
+  # Abortive termination of a ribosome hit on both sides (Eq. 19).
+  R_abort_both_hit_c11: Ribosome(a!1,b!4,f!5).MRNA(c1!2,c11!1,c21!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c1!2,c11,c21!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c12: Ribosome(a!1,b!4,f!5).MRNA(c2!2,c12!1,c22!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c2!2,c12,c22!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c13: Ribosome(a!1,b!4,f!5).MRNA(c3!2,c13!1,c23!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c3!2,c13,c23!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c14: Ribosome(a!1,b!4,f!5).MRNA(c4!2,c14!1,c24!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c4!2,c14,c24!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c15: Ribosome(a!1,b!4,f!5).MRNA(c5!2,c15!1,c25!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c5!2,c15,c25!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c16: Ribosome(a!1,b!4,f!5).MRNA(c6!2,c16!1,c26!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c6!2,c16,c26!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c17: Ribosome(a!1,b!4,f!5).MRNA(c7!2,c17!1,c27!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c7!2,c17,c27!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c18: Ribosome(a!1,b!4,f!5).MRNA(c8!2,c18!1,c28!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c8!2,c18,c28!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c19: Ribosome(a!1,b!4,f!5).MRNA(c9!2,c19!1,c29!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c9!2,c19,c29!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c20: Ribosome(a!1,b!4,f!5).MRNA(c10!2,c20!1,c30!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c10!2,c20,c30!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c21: Ribosome(a!1,b!4,f!5).MRNA(c11!2,c21!1,c31!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c11!2,c21,c31!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c22: Ribosome(a!1,b!4,f!5).MRNA(c12!2,c22!1,c32!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c12!2,c22,c32!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c23: Ribosome(a!1,b!4,f!5).MRNA(c13!2,c23!1,c33!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c13!2,c23,c33!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c24: Ribosome(a!1,b!4,f!5).MRNA(c14!2,c24!1,c34!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c14!2,c24,c34!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c25: Ribosome(a!1,b!4,f!5).MRNA(c15!2,c25!1,c35!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c15!2,c25,c35!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c26: Ribosome(a!1,b!4,f!5).MRNA(c16!2,c26!1,c36!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c16!2,c26,c36!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c27: Ribosome(a!1,b!4,f!5).MRNA(c17!2,c27!1,c37!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c17!2,c27,c37!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c28: Ribosome(a!1,b!4,f!5).MRNA(c18!2,c28!1,c38!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c18!2,c28,c38!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c29: Ribosome(a!1,b!4,f!5).MRNA(c19!2,c29!1,c39!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c19!2,c29,c39!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c30: Ribosome(a!1,b!4,f!5).MRNA(c20!2,c30!1,c40!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c20!2,c30,c40!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c31: Ribosome(a!1,b!4,f!5).MRNA(c21!2,c31!1,c41!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c21!2,c31,c41!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c32: Ribosome(a!1,b!4,f!5).MRNA(c22!2,c32!1,c42!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c22!2,c32,c42!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c33: Ribosome(a!1,b!4,f!5).MRNA(c23!2,c33!1,c43!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c23!2,c33,c43!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c34: Ribosome(a!1,b!4,f!5).MRNA(c24!2,c34!1,c44!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c24!2,c34,c44!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c35: Ribosome(a!1,b!4,f!5).MRNA(c25!2,c35!1,c45!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c25!2,c35,c45!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c36: Ribosome(a!1,b!4,f!5).MRNA(c26!2,c36!1,c46!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c26!2,c36,c46!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c37: Ribosome(a!1,b!4,f!5).MRNA(c27!2,c37!1,c47!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c27!2,c37,c47!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c38: Ribosome(a!1,b!4,f!5).MRNA(c28!2,c38!1,c48!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c28!2,c38,c48!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c39: Ribosome(a!1,b!4,f!5).MRNA(c29!2,c39!1,c49!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c29!2,c39,c49!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c40: Ribosome(a!1,b!4,f!5).MRNA(c30!2,c40!1,c50!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c30!2,c40,c50!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c41: Ribosome(a!1,b!4,f!5).MRNA(c31!2,c41!1,c51!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c31!2,c41,c51!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c42: Ribosome(a!1,b!4,f!5).MRNA(c32!2,c42!1,c52!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c32!2,c42,c52!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c43: Ribosome(a!1,b!4,f!5).MRNA(c33!2,c43!1,c53!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c33!2,c43,c53!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c44: Ribosome(a!1,b!4,f!5).MRNA(c34!2,c44!1,c54!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c34!2,c44,c54!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c45: Ribosome(a!1,b!4,f!5).MRNA(c35!2,c45!1,c55!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c35!2,c45,c55!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c46: Ribosome(a!1,b!4,f!5).MRNA(c36!2,c46!1,c56!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c36!2,c46,c56!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c47: Ribosome(a!1,b!4,f!5).MRNA(c37!2,c47!1,c57!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c37!2,c47,c57!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c48: Ribosome(a!1,b!4,f!5).MRNA(c38!2,c48!1,c58!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c38!2,c48,c58!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c49: Ribosome(a!1,b!4,f!5).MRNA(c39!2,c49!1,c59!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c39!2,c49,c59!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+  R_abort_both_hit_c50: Ribosome(a!1,b!4,f!5).MRNA(c40!2,c50!1,c60!3).Ribosome(a!2,f!4).Ribosome(a!3,b!5) -> Ribosome(a,b,f) + MRNA(c40!2,c50,c60!3).Ribosome(a!2,f).Ribosome(a!3,b) + AbortedProtein() k_abort_both_hit
+
+end reaction rules
+
+end model
+
+begin actions
+
+  #@note: |
+  #  The network is finite but large (184,445 states of the mRNA), so it is not generated.
+  #  -utl 5: the largest pattern has 4 molecules, and NFsim's default traversal limit, 4, is
+  #  one less than is safe. -connect: NFsim works out once which rules can affect each other,
+  #  which speeds up a model with many rules and does not change the result.
+
+  # Time course at one initiation rate
+
+  #@protocol: |
+  #  One mRNA, empty at t = 0, is followed for 10,000 s with the CSAT model and k_init =
+  #  0.125 /s, near the maximum of protein synthesis.
+
+  simulate({method=>"nf",suffix=>"nfr",t_start=>0,t_end=>10000,n_steps=>200,seed=>1,\
+    gml=>2147483647,param=>"-utl 5 -connect"})
+
+  # Protein synthesis against initiation rate
+
+  #@protocol: |
+  #  The nine initiation rates of Fig. 3 in Park and Subramaniam (2019), each for 50,000 s.
+  #  Obs_Protein divided by 50,000 s is the protein synthesis rate. It rises and then falls,
+  #  as in the published CSAT curve, but the values at high k_init differ from it because the
+  #  mRNA is shorter (see the header).
+
+  resetConcentrations()
+  parameter_scan({parameter=>"k_init",\
+    par_scan_vals=>[0.00390625,0.0078125,0.015625,0.03125,0.0625,0.125,0.25,0.5,1],\
+    method=>"nf",suffix=>"scan",t_start=>0,t_end=>50000,n_steps=>1,seed=>1,\
+    gml=>2147483647,param=>"-utl 5 -connect"})
+
+end actions

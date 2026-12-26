@@ -1,0 +1,85 @@
+# metadata.yaml — ribosome_collision_quality_control_park2019
+id: ribosome_collision_quality_control_park2019
+created: 2026-12-26
+
+point_of_contact:
+  name: William S. Hlavacek
+  email: hlavacek@lanl.gov
+  orcid: 0000-0003-4383-8711
+  github: wshlavacek
+
+source:
+  tags: [literature, originally_rule_based, translation, network_free, ai_assisted]
+  description: >
+    The ribosome traffic model of Park and Subramaniam (2019), PLoS Biol 17:e3000396, with the
+    four abortive-termination models of Fig. 3A selected by parameters. The authors wrote it in
+    PySB and simulated it with NFsim. The rules here were written from the numbered equations in
+    the Methods and the parameter values from S3 Table. The mRNA is shortened from 650 to 60
+    codons, with the stall 35 codons from the start instead of 400, so that the file runs in
+    under a minute; this changes the rates of CSAT at high initiation rates and of SAT at all of
+    them. The 650-codon version, which the generator can write, reproduces Fig. 3B and 3C except
+    for two SAT points, which the notebook traces to an off-by-one in the authors' code. The
+    authors' repository, github.com/rasilab/ribosome_collisions_yeast (read at
+    4fdf32f7cab97a9bb4049a55e064d0312b1ed536), has no license, so none of its files are
+    included. The article is open access (CC BY 4.0).
+
+files:
+  - name: ribosome_collision_quality_control_park2019.bngl
+    role: primary
+    description: >
+      The CSAT model with six stall codons on a 60-codon mRNA: a time course and a scan of the
+      initiation rate, both network-free. Written by generator/build_park2019.py.
+    documentation_target: standard
+    scale: minutes          # 361 rules, NFsim; about 40 s
+    min_bionetgen_version: "2.9.6"
+  - name: verify_park2019.ipynb
+    role: verification
+    scale: minutes
+    description: >
+      Compares the 60-codon model in NFsim with the exact stationary solution (level 1) and the
+      650-codon version, in NFsim and in a separate lattice simulation, with digitized Fig. 3B
+      and 3C (level 2). Also shows what the shortening changes. Needs BNGPATH and a C compiler.
+  - name: independent_park2019.py
+    role: verification
+    description: >
+      Exact stationary solution of the 60-codon model as a Markov chain with 184,445 states,
+      written from the equations of the paper.
+  - name: lattice_park2019.c
+    role: verification
+    description: >
+      Gillespie simulation of the same process on a lattice, for any mRNA length. An option
+      handles the start region as the authors' code does.
+  - name: run_full_length_park2019.py
+    role: verification
+    scale: hours
+    description: >
+      Runs eleven cases of the 650-codon model in NFsim, about an hour with four processes, and
+      writes reference/park2019_full_length_nfsim.csv.
+  - name: digitize_park2019.py
+    role: verification
+    description: >
+      Reads the points of Fig. 3B and 3C from the publisher's original-size figure file and
+      writes reference/park2019_fig3_digitized.csv.
+  - name: generator/
+    role: tooling
+    description: >
+      build_park2019.py writes the .bngl file, or with --full-length the 650-codon version.
+  - name: verify_park2019.png
+    role: figure
+    description: >
+      NFsim against the exact solution, both simulators against Fig. 3B and 3C, and the effect of
+      the shortened mRNA.
+  - name: reference/park2019_fig3_digitized.csv
+    role: reference
+    description: Protein synthesis rates read from Fig. 3B and 3C (51 visible points).
+  - name: reference/park2019_full_length_nfsim.csv
+    role: reference
+    description: Rates and standard errors from run_full_length_park2019.py (NFsim 2.0.2).
+  # Reference output of the .bngl file (BioNetGen 2.9.6, NFsim 2.0.2, seed 1)
+  - name: reference/ribosome_collision_quality_control_park2019.xml
+    role: reference
+    description: NFsim input written by writeXML at the parameter values in the .bngl file.
+  - name: reference/ribosome_collision_quality_control_park2019_nfr.gdat
+    role: reference
+  - name: reference/ribosome_collision_quality_control_park2019_scan.scan
+    role: reference
