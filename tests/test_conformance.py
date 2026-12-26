@@ -277,6 +277,63 @@ def test_generate_first_bngl_needs_no_xml(drifted) -> None:
     assert "network-free-xml" not in rules(root)
 
 
+@pytest.mark.parametrize(
+    "action",
+    [
+        'simulate({method=>"ssa",poplevel=>100,suffix=>"psa"})',
+        '#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa"})',
+        '#  simulate({method=>"ssa",suffix=>"psa",\\\n#    t_end=>10,poplevel=>100})',
+        "simulate({poplevel => 100, method => 'ssa'})",
+        "simulate_ssa({poplevel=>100})",
+        'parameter_scan({method=>"ssa",poplevel=>100,parameter=>"k"})',
+        'bifurcate({method=>"ssa",poplevel=>100,parameter=>"k"})',
+        'simulate({method=>"ssa",poplevel=>100}) # method=>"psa"',
+        'simulate({method=>"ssa",\\ # note\n  poplevel=>100})',
+        'simulate({"method"=>"ssa","poplevel"=>100})',
+        # The wrapper overwrites `method`, so this still runs exact SSA.
+        'simulate_ssa({method=>"psa",poplevel=>100})',
+    ],
+)
+def test_catches_poplevel_without_the_psa_method(drifted, action) -> None:
+    """The old house form for partial scaling. BioNetGen 2.9.4+ drops `poplevel` and runs
+    exact SSA, so output labeled `psa` is not PSA. Every occurrence was in a
+    commented-out action."""
+    root, folder, _edit = drifted
+    bngl = folder / f"{EXEMPLAR}.bngl"
+    bngl.write_text(f"{bngl.read_text()}\n{action}\n")
+    findings = [f for f in conformance.run(root) if f.rule == "psa-method"]
+    assert len(findings) == 1
+    reported = int(findings[0].where.rsplit(":", 1)[1])
+    assert bngl.read_text().splitlines()[reported - 1] == action.split("\n")[0]
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        'simulate({method=>"psa",poplevel=>100,suffix=>"psa"})',
+        '#  simulate({poplevel=>100,suffix=>"psa",\\\n#    method=>"psa"})',
+        'simulate({poplevel=>100,\\ # note\n  method=>"psa"})',
+        'simulate({poplevel=>100,method=>\\\n  "psa"})',
+        'simulate({"poplevel"=>100,"method"=>"psa"})',
+        "simulate_psa({poplevel=>100})",
+        'simulate({method=>"ssa",suffix=>"ssa"})',
+        '#  The old form, simulate({method=>"ssa",poplevel=>100}), is not PSA in 2.9.4+.',
+    ],
+)
+def test_allows_poplevel_with_the_psa_method(action) -> None:
+    assert conformance.misplaced_poplevel(action) == []
+
+
+def test_skill_templates_use_the_psa_method() -> None:
+    """New models start from the templates, so a wrong form there spreads to every curation."""
+    templates = sorted((REPO_ROOT / "skills" / "bngl" / "templates").glob("*.bngl"))
+    assert templates
+    for template in templates:
+        text = template.read_text()
+        assert "poplevel" in text, template.name
+        assert conformance.misplaced_poplevel(text) == [], template.name
+
+
 def test_catches_folder_missing_from_readme(drifted) -> None:
     root, _folder, _edit = drifted
     (root / "README.md").write_text("| File(s) | Scale | Description | Reference(s) |\n")

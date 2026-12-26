@@ -33,7 +33,7 @@ files:
       Population model of competing SHP1 negative feedback and ERK-mediated
       positive feedback in early TCR signaling. The active, fixed-seed exact
       SSA protocol simulates the three-hour Fig. 7B response to 30 agonists;
-      commented ODE and partitioned-leaping alternatives are also provided.
+      commented ODE and partial-scaling SSA alternatives are also provided.
     documentation_target: standard
     scale: minutes
     min_bionetgen_version: "2.9.3"

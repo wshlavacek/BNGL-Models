@@ -32,7 +32,7 @@ files:
       and ERK-SOS negative feedback, plus ERK feedback to RAF and MEK. The
       finite network contains 34 species and 65 unidirectional reactions. The
       active ODE protocol runs the Fig. 4B condition (20 pg/ml EGF, 24 hours);
-      a tested one-hour partitioned-leaping protocol is included as a
+      a tested one-hour partial-scaling SSA protocol is included as a
       commented stochastic alternative.
     documentation_target: standard
     scale: trivial

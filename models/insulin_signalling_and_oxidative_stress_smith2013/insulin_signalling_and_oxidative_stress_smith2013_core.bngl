@@ -499,7 +499,7 @@ begin actions
     continue=>1,print_functions=>1,atol=>1e-10,rtol=>1e-10})
 
   #@note: |
-  #  Exact SSA and partitioned leaping are omitted: the model holds more than a
+  #  Exact SSA and partial-scaling SSA are omitted: the model holds more than a
   #  million molecules and contains a zeroth-order IRS1 synthesis reaction.
   #  NFsim is not applicable because the rate laws reference global observables.
 end actions

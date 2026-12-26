@@ -253,7 +253,7 @@ begin actions
   #  same full-cell copy numbers.
 
 #  resetConcentrations()
-#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>10800,\
+#  simulate({method=>"psa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>10800,\
 #    n_steps=>600,seed=>200807,print_functions=>1})
 
   #@note: |

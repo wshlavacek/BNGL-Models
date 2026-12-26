@@ -261,7 +261,7 @@ begin actions
 #    n_steps=>420,seed=>2015})
 
 #  resetConcentrations()
-#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",t_start=>0,\
+#  simulate({method=>"psa",poplevel=>100,suffix=>"psa",t_start=>0,\
 #    t_end=>2100,n_steps=>420,seed=>2015})
 
 #  resetConcentrations()

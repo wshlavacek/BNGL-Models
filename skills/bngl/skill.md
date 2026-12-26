@@ -54,7 +54,7 @@ This house style targets BNGL models intended to be:
 **Primary simulation workflow is action-driven.** Each model file SHOULD include a `begin actions` / `end actions` block after `end model` that enables as many of the following simulation modes as are feasible for that model:
 
 1. **Generate-first SSA:** `simulate({method=>"ssa", ...})` used with `run_network` after `generate_network(...)`.
-2. **Partial scaling SSA (PSA):** `simulate({method=>"ssa", poplevel=>100, ...})` used with `run_network` after `generate_network(...)` (include only if feasible).
+2. **Partial scaling SSA (PSA):** `simulate({method=>"psa", poplevel=>100, ...})` used with `run_network` after `generate_network(...)` (include only if feasible).
 3. **Network-free simulation (NFsim):** `simulate({method=>"nf", ...})` executed via standalone NFsim (include only if feasible).
 4. **ODE integration:** `simulate({method=>"ode", ...})` used with `run_network` after `generate_network(...)`.
 
@@ -86,7 +86,7 @@ If a model uses de-dimensionalized variables (i.e., variables scaled by a refere
 **Output suffix policy (MUST):**
 Every `simulate(...)` action that is present MUST specify a `suffix=>"<tag>"` identifying the simulation mode, using these reserved tags:
 - `ssa`  : generate-first SSA (`method=>"ssa"`)
-- `psa`  : SSA with partial scaling (`method=>"ssa", poplevel=>100`) (include only if feasible)
+- `psa`  : SSA with partial scaling (`method=>"psa", poplevel=>100`) (include only if feasible). MUST NOT be written `method=>"ssa", poplevel=>100`: BioNetGen 2.9.3 ran that as PSA, but 2.9.4 and later ignore `poplevel` and run exact SSA with no warning (§9.6).
 - `ode`  : ODE solver (`method=>"ode"`)
 - `nfr`  : network-free NFsim (`method=>"nf"`) where `r` denotes rejection sampling in NFsim (include only if feasible)
 
@@ -1092,8 +1092,8 @@ Severity levels:
 
 **What is automated.** `tools/conformance.py` enforces the structural subset of these rules over
 every folder in `models/` — §9.4a in full, the §9.4 header keys, the §1.3 item 4 simulation-intent
-declaration, the §5.4 rule 4 `reference/` layout, and the README Models table row and Scale cell
-that `curate-model` step 9 asks for. It runs in pre-commit, in CI, and from `tests/test_conformance.py`:
+declaration, the §5.4 rule 4 `reference/` layout, the §9.6 `poplevel` rule, and the README Models
+table row and Scale cell that `curate-model` step 9 asks for. It runs in pre-commit, in CI, and from `tests/test_conformance.py`:
 
 ```bash
 uv run python tools/conformance.py -w
@@ -1153,6 +1153,7 @@ fails the build, so fixing a file includes deleting its line.
 ### 9.6 Action compliance and feasibility
 - **ERROR**: actions appear only after `end model` (bare or within `begin actions`/`end actions`).
 - **ERROR**: every `simulate(...)` action includes allowed suffix tag (`ssa`, `psa`, `ode`, `nfr`).
+- **ERROR**: an action, commented out or not, that passes `poplevel` also selects `method=>"psa"`.
 
 Feasibility linting:
 - **WARN**: `psa` present in a model containing `0 -> X` reactions; PSA commonly fails. If PSA fails, remove `psa` and document.
@@ -1237,3 +1238,4 @@ A model is compliant if it satisfies the minimal header requirements (§6.1.1) a
 | 1.0 | 2026-08-05 | **Runnable scale.** New REQUIRED per-file `scale:` key on `.bngl` entries in `metadata.yaml` (§5.6), with the static assignment procedure (§5.6.1) and lint rules (§9.4a). §7.1 rewritten: the ~1-minute runtime target is withdrawn, and `#@runtime_expectation:` is explicitly permitted at header or protocol level under §6.3, resolving its collision with the deferred §6.1.2. | All 54 model folders annotated in the same change; new curations set `scale:` per `curate-model` step 4. |
 | 1.1 | 2026-08-06 | **§9 partially automated.** `tools/conformance.py` enforces the structural subset over all 54 folders, in pre-commit and CI. Three vocabulary/wording gaps it exposed are fixed here rather than in the corpus, because the corpus was right and the tables were short: `network_free` added to §5.2 (5 folders used it), `tooling` added to §5.3 (`lambda_switch_arkin1998` lists its `generator/` that way), and §5.4 rule 4 now states the flat-`reference/` rule precisely enough to check. New §9.4/§9.4a rules: simulation intent declared in the header, manifest entries resolve, `reference/` layout, `verify_*.png` present, README row and Scale cell. | `ste5_fus3_ptc1_switch_malleshaiah2010` flattened from per-variant `reference/` subdirectories. Two classes of pre-existing debt grandfathered in `tools/conformance_baseline.yaml` rather than fixed: **47** `.bngl` files that never declare simulation intent (§1.3 item 4), and **5** with no structured `#@` header at all (§6.1.1) — `blbr_rings_posner1995_alt_formulation`, `size2_ring_posner_validation`, `cell_cycle_oscillator_lang2024_fused`, and the two generator-emitted `lambda_switch_arkin1998_fullcircuit*`. Deleting a baseline line is part of fixing the file it names. |
 | 1.2 | 2026-08-06 | **A network-free `.bngl` commits its `.xml`** (§5.4 rule 4, enforced as ERROR in §9.4a). The XML is what NFsim and RuleMonkey actually read, so it is the network-free counterpart of the `.net` a generate-first model commits, and the three-arm cross-check of `curate-model/references/network-free-verification.md` §3 is only meaningful if the engines were handed identical initial conditions. The parameterization convention — **shipped nominals**, not the reduced dose or subvolume a cross-check runs at — is stated once in `skills/curate-model/SKILL.md`, "Reproducibility Of Committed Reference Output". | Seven folders regenerated and committed nine XMLs: `lambda_switch_arkin1998` (both `_fullcircuit*`, whose entire actions block is `writeXML()`), `erbb_receptor_signaling_creamer2012`, `p53_nhej_dolan2015`, `tcr_signaling_chylek2014`, `tlbr_solution_macken1982`, `blbr_heterogeneity_goldstein1980` and `iron_homeostasis_host_pathogen_ghosh2011` (both files). Nothing grandfathered — the rule is green over the whole collection. |
+| 1.3 | 2026-12-25 | **Partial scaling is `method=>"psa"`.** The house form was `method=>"ssa", poplevel=>100`. BioNetGen 2.9.3 ran that as PSA; 2.9.4 and later ignore `poplevel` and run exact SSA with no warning, so output labeled `psa` was not PSA. The form `method=>"psa", poplevel=>100` runs PSA in all of them (checked in 2.9.3 and 2.9.6). §1.1 and both templates are corrected, and a new §9.6 rule is enforced as an ERROR on active and commented-out actions. | The commented-out PSA action was changed in 14 `.bngl` files. No committed reference output came from the old form. Nothing grandfathered. |

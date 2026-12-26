@@ -862,7 +862,7 @@ begin actions
 #    print_functions=>1,atol=>1e-8,rtol=>1e-8})
 
   #@note: |
-  #  Exact SSA and partitioned leaping are omitted: the model holds more than a
+  #  Exact SSA and partial-scaling SSA are omitted: the model holds more than a
   #  million molecules and contains zeroth-order synthesis reactions, so a
   #  stochastic run of this protocol is impractical and partial scaling fails.
   #  NFsim is not applicable either, because the rate laws reference global

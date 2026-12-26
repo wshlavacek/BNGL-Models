@@ -21,6 +21,7 @@ Rules are transcribed from the house style, and each finding names its section:
                           §6.1.1       the four required header keys
                           §7.1         `#@runtime_expectation:` when `scale:` is heavy
                           §9.4a        folder-metadata lint rules
+                          §9.6         `poplevel` only with `method=>"psa"`
   `skills/curate-model/SKILL.md` step 9 the folder has a row in the README Models table
 
 Severity follows §9: ERROR fails CI, WARN is reported and does not. Known pre-existing ERROR
@@ -105,6 +106,12 @@ SIMULATION_INTENT = re.compile(
     r"particle[-\s]counts?|copy numbers?|dimensionless",
     re.IGNORECASE,
 )
+
+# The start of a BNGL action that takes simulation arguments, commented out or not. Anchored at
+# the start of the line so that most prose which merely mentions `simulate(...)` does not match.
+SIMULATION_ACTION = re.compile(r"^[#\s]*(?P<name>simulate\w*|parameter_scan|bifurcate)\s*\(")
+POPLEVEL_ARGUMENT = re.compile(r"""\bpoplevel["']?\s*=>""")
+PSA_METHOD_ARGUMENT = re.compile(r"""\bmethod["']?\s*=>\s*["']psa["']""")
 
 # A committed BioNetGen `parameter_scan()` output directory. BNG names it `<prefix>_scan`, and
 # several models suffix the scanned parameter onto that (`..._scan_pp1`,
@@ -252,6 +259,42 @@ def check_network_free_xml(folder: Path, repo_root: Path) -> list[Finding]:
                 )
             )
     return findings
+
+
+def misplaced_poplevel(text: str) -> list[int]:
+    """Line numbers of the actions that pass `poplevel` without selecting the `psa` method.
+
+    BioNetGen 2.9.3 switched any action carrying `poplevel` to partial scaling, so
+    `method=>"ssa",poplevel=>100` ran PSA there. BioNetGen 2.9.4 and later honor `method` and
+    drop `poplevel` without a warning, so the same action runs exact SSA under a `psa` suffix.
+    `method=>"psa"` means partial scaling in all of them. The `simulate_ssa`-style wrappers
+    overwrite `method`, so only `simulate_psa` can select partial scaling among those.
+
+    Commented-out actions count: house style ships every non-preferred mode commented out, so
+    that is where nearly all PSA actions live. An action may span lines with a trailing `\\`.
+    """
+    misplaced: list[int] = []
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        start = index
+        index += 1
+        match = SIMULATION_ACTION.match(lines[start])
+        if not match:
+            continue
+        # As BioNetGen reads it: cut the comment first, then look for the continuation. The
+        # leading marker goes too, since the action itself may be commented out.
+        action = lines[start].lstrip("# \t").split("#")[0].rstrip()
+        while action.endswith("\\") and index < len(lines):
+            action = action[:-1] + lines[index].lstrip("# \t").split("#")[0].rstrip()
+            index += 1
+        if not POPLEVEL_ARGUMENT.search(action):
+            continue
+        name = match.group("name")
+        takes_method = name in ("simulate", "parameter_scan", "bifurcate")
+        if name != "simulate_psa" and not (takes_method and PSA_METHOD_ARGUMENT.search(action)):
+            misplaced.append(start + 1)
+    return misplaced
 
 
 def parse_readme(readme: str) -> dict[str, str]:
@@ -488,6 +531,15 @@ def check_folder(
                 "header does not declare the simulation intent — population-based (molecule "
                 "counts) or concentration-based with conversion through NA and a volume "
                 "(§1.3 item 4)",
+            )
+
+        for line in misplaced_poplevel(text):
+            add(
+                "psa-method",
+                ERROR,
+                f"{bngl_rel}:{line}",
+                '`poplevel` without `method=>"psa"`; BioNetGen 2.9.4+ ignores it and runs a '
+                "different method with no warning (§9.6)",
             )
 
     # --- the verification figure (curate-model completion criteria) ------------------------

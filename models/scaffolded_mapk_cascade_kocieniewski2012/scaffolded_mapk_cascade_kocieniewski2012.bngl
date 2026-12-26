@@ -210,7 +210,7 @@ begin actions
 #  simulate({method=>"ssa",suffix=>"ssa",t_start=>0,t_end=>500,n_steps=>500})
 
 #  resetConcentrations()
-#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",t_start=>0,\
+#  simulate({method=>"psa",poplevel=>100,suffix=>"psa",t_start=>0,\
 #    t_end=>500,n_steps=>500})
 
   # Scaffold prozone scan: steady-state response vs scaffold amount.

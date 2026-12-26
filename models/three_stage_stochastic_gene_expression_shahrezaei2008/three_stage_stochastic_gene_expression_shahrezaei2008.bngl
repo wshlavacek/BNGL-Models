@@ -116,7 +116,7 @@ begin actions
 
   # Partial-scaling SSA alternative
 #  resetConcentrations()
-#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>50000,\
+#  simulate({method=>"psa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>50000,\
 #    n_steps=>500,seed=>17259})
 
   # Network-free SSA alternative

@@ -233,7 +233,7 @@ begin actions
 
   # Partial-scaling SSA alternative
 #  resetConcentrations()
-#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>400,\
+#  simulate({method=>"psa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>400,\
 #    n_steps=>4000,seed=>92133899})
 
   # Network-free SSA alternative
