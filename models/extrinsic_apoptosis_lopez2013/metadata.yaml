@@ -1,0 +1,119 @@
+# metadata.yaml — extrinsic_apoptosis_lopez2013
+id: extrinsic_apoptosis_lopez2013
+created: 2026-12-25
+
+point_of_contact:
+  name: William S. Hlavacek
+  email: hlavacek@lanl.gov
+  orcid: 0000-0003-4383-8711
+  github: wshlavacek
+
+source:
+  tags: [literature, originally_rule_based, translation, biomodels_database, ai_assisted]
+  description: >
+    EARM 2.0, the PySB models of extrinsic apoptosis of Lopez et al. (2013), Mol Syst Biol 9:646:
+    M1a (embedded), M2a (direct) and M3a (indirect), which differ in how Bcl-2 family proteins
+    control mitochondrial permeabilization. EARM 2.0 also has MOMP-only versions of these
+    (M1b to M3b) and 12 re-encoded earlier models in both versions (M4 to M15); they are not
+    included. The rules, nominal parameters and fitted M1a rate
+    constants follow the authors' release, github.com/sorgerlab/earm at
+    966c0c73ed791f8676854e6690ad79a6dbc47b0c. That repository has no license, so none of its
+    files are vendored. The M1a SBML that the authors deposited in BioModels (CC0) is. The .bngl files were converted once from the PySB models and are maintained by
+    hand. Fig. 6 of the article, which plots M1a, is not digitized; the authors' models were run
+    instead, which gives exact numbers for all variants.
+
+files:
+  - name: extrinsic_apoptosis_lopez2013.bngl
+    role: primary
+    description: >
+      M1a with the authors' fitted rate constants. TRAIL is added at t = 0 and the run lasts
+      5.6 h; mitochondria are permeabilized at 2.6 h.
+    documentation_target: standard
+    scale: trivial          # 100 reactions, ODE
+    min_bionetgen_version: "2.9.3"
+  - name: extrinsic_apoptosis_lopez2013_nominal.bngl
+    role: variant
+    description: M1a with the nominal rate constants, as deposited in BioModels.
+    documentation_target: standard
+    scale: trivial
+    min_bionetgen_version: "2.9.3"
+  - name: extrinsic_apoptosis_lopez2013_direct.bngl
+    role: variant
+    description: >
+      M2a with nominal rate constants. Anti-apoptotic proteins bind tBid but not Bax or Bak.
+    documentation_target: standard
+    scale: trivial
+    min_bionetgen_version: "2.9.3"
+  - name: extrinsic_apoptosis_lopez2013_indirect.bngl
+    role: variant
+    description: >
+      M3a with nominal rate constants. Bax and Bak activate spontaneously. At these values Smac is
+      released with or without TRAIL.
+    documentation_target: standard
+    scale: trivial
+    min_bionetgen_version: "2.9.3"
+  - name: verify_lopez2013.ipynb
+    role: verification
+    scale: trivial
+    description: >
+      Compares all four files with a SciPy integration of the deposited network (level 1) and with
+      the authors' PySB models (level 2), and compares model sizes with Table II and the timing of
+      Smac release with the measured values in the paper. Needs BNGPATH.
+  - name: independent_lopez2013.py
+    role: verification
+    description: >
+      The level-1 implementation: reads species, reactions and rate laws from the deposited SBML,
+      derives M2a and M3a from M1a, and integrates with SciPy.
+  - name: generator/
+    role: tooling
+    description: >
+      run_authors_models.py simulates the authors' PySB models from a clone of their repository
+      and writes reference/lopez2013_pysb_trajectories.csv. Needs PySB.
+  - name: verify_lopez2013.png
+    role: figure
+    description: >
+      Fitted M1a against SciPy and against PySB with residuals, the three nominal models against
+      PySB, and the largest error for every model and observable.
+  - name: reference/lopez2013_MODEL1303010000.xml
+    role: reference
+    description: >
+      M1a as deposited in BioModels (MODEL1303010000), byte-identical. BioModels distributes its
+      models under CC0 1.0.
+  - name: reference/lopez2013_pysb_trajectories.csv
+    role: reference
+    description: >
+      Output of generator/run_authors_models.py with PySB 1.17.0: three observables of the four
+      models at 1,121 times. Computed for this entry; not a file from the authors.
+  # Reference output of the .bngl files (BioNetGen 2.9.6)
+  - name: reference/extrinsic_apoptosis_lopez2013.net
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_ode.net
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_ode.gdat
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_ode.cdat
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_nominal.net
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_nominal_ode.net
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_nominal_ode.gdat
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_nominal_ode.cdat
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_direct.net
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_direct_ode.net
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_direct_ode.gdat
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_direct_ode.cdat
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_indirect.net
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_indirect_ode.net
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_indirect_ode.gdat
+    role: reference
+  - name: reference/extrinsic_apoptosis_lopez2013_indirect_ode.cdat
+    role: reference

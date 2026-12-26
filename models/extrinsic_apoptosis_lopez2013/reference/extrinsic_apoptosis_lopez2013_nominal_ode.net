@@ -1,0 +1,318 @@
+# Created by BioNetGen 2.9.6
+begin parameters
+    1 L_0                                         3000  # Constant  molecules/cell
+    2 R_0                                         200  # Constant  molecules/cell
+    3 flip_0                                      100  # Constant  molecules/cell
+    4 C8_0                                        20000  # Constant  molecules/cell
+    5 BAR_0                                       1000  # Constant  molecules/cell
+    6 bind_L_R_to_LR_kf                           4e-07  # Constant  /molecule/s
+    7 bind_L_R_to_LR_kr                           0.001  # Constant  /s
+    8 convert_LR_to_DISC_kc                       1e-05  # Constant  /s
+    9 bind_DISC_C8pro_to_DISCC8pro_kf             1e-06  # Constant  /molecule/s
+   10 bind_DISC_C8pro_to_DISCC8pro_kr             0.001  # Constant  /s
+   11 catalyze_DISCC8pro_to_DISC_C8A_kc           1  # Constant  /s
+   12 bind_C8A_BidU_to_C8ABidU_kf                 1e-06  # Constant  /molecule/s
+   13 bind_C8A_BidU_to_C8ABidU_kr                 0.001  # Constant  /s
+   14 catalyze_C8ABidU_to_C8A_BidT_kc             1  # Constant  /s
+   15 bind_DISC_flip_kf                           1e-06  # Constant  /molecule/s
+   16 bind_DISC_flip_kr                           0.001  # Constant  /s
+   17 bind_BAR_C8A_kf                             1e-06  # Constant  /molecule/s
+   18 bind_BAR_C8A_kr                             0.001  # Constant  /s
+   19 Apaf_0                                      100000  # Constant  molecules/cell
+   20 C3_0                                        10000  # Constant  molecules/cell
+   21 C6_0                                        10000  # Constant  molecules/cell
+   22 C9_0                                        100000  # Constant  molecules/cell
+   23 XIAP_0                                      100000  # Constant  molecules/cell
+   24 PARP_0                                      1000000  # Constant  molecules/cell
+   25 equilibrate_SmacC_to_SmacA_kf               0.01  # Constant  /s
+   26 equilibrate_SmacC_to_SmacA_kr               0.01  # Constant  /s
+   27 equilibrate_CytoCC_to_CytoCA_kf             0.01  # Constant  /s
+   28 equilibrate_CytoCC_to_CytoCA_kr             0.01  # Constant  /s
+   29 bind_CytoCA_ApafI_to_CytoCAApafI_kf         5e-07  # Constant  /molecule/s
+   30 bind_CytoCA_ApafI_to_CytoCAApafI_kr         0.001  # Constant  /s
+   31 catalyze_CytoCAApafI_to_CytoCA_ApafA_kc     1  # Constant  /s
+   32 convert_ApafA_C9_to_Apop_kf                 5e-08  # Constant  /molecule/s
+   33 convert_ApafA_C9_to_Apop_kr                 0.001  # Constant  /s
+   34 bind_Apop_C3pro_to_ApopC3pro_kf             5e-09  # Constant  /molecule/s
+   35 bind_Apop_C3pro_to_ApopC3pro_kr             0.001  # Constant  /s
+   36 catalyze_ApopC3pro_to_Apop_C3A_kc           1  # Constant  /s
+   37 bind_Apop_XIAP_kf                           2e-06  # Constant  /molecule/s
+   38 bind_Apop_XIAP_kr                           0.001  # Constant  /s
+   39 bind_SmacA_XIAP_kf                          7e-06  # Constant  /molecule/s
+   40 bind_SmacA_XIAP_kr                          0.001  # Constant  /s
+   41 bind_C8A_C3pro_to_C8AC3pro_kf               1e-07  # Constant  /molecule/s
+   42 bind_C8A_C3pro_to_C8AC3pro_kr               0.001  # Constant  /s
+   43 catalyze_C8AC3pro_to_C8A_C3A_kc             1  # Constant  /s
+   44 bind_XIAP_C3A_to_XIAPC3A_kf                 2e-06  # Constant  /molecule/s
+   45 bind_XIAP_C3A_to_XIAPC3A_kr                 0.001  # Constant  /s
+   46 catalyze_XIAPC3A_to_XIAP_C3ub_kc            0.1  # Constant  /s
+   47 bind_C3A_PARPU_to_C3APARPU_kf               1e-06  # Constant  /molecule/s
+   48 bind_C3A_PARPU_to_C3APARPU_kr               0.01  # Constant  /s
+   49 catalyze_C3APARPU_to_C3A_PARPC_kc           1  # Constant  /s
+   50 bind_C3A_C6pro_to_C3AC6pro_kf               1e-06  # Constant  /molecule/s
+   51 bind_C3A_C6pro_to_C3AC6pro_kr               0.001  # Constant  /s
+   52 catalyze_C3AC6pro_to_C3A_C6A_kc             1  # Constant  /s
+   53 bind_C6A_C8pro_to_C6AC8pro_kf               3e-08  # Constant  /molecule/s
+   54 bind_C6A_C8pro_to_C6AC8pro_kr               0.001  # Constant  /s
+   55 catalyze_C6AC8pro_to_C6A_C8A_kc             1  # Constant  /s
+   56 Bid_0                                       40000  # Constant  molecules/cell
+   57 BclxL_0                                     20000  # Constant  molecules/cell
+   58 Mcl1_0                                      20000  # Constant  molecules/cell
+   59 Bcl2_0                                      20000  # Constant  molecules/cell
+   60 Bad_0                                       1000  # Constant  molecules/cell
+   61 Noxa_0                                      1000  # Constant  molecules/cell
+   62 CytoC_0                                     500000  # Constant  molecules/cell
+   63 Smac_0                                      100000  # Constant  molecules/cell
+   64 Bax_0                                       80000  # Constant  molecules/cell
+   65 Bak_0                                       20000  # Constant  molecules/cell
+   66 equilibrate_BidT_to_BidM_kf                 0.1  # Constant  /s
+   67 equilibrate_BidT_to_BidM_kr                 0.001  # Constant  /s
+   68 equilibrate_BaxC_to_BaxM_kf                 0.01  # Constant  /s
+   69 equilibrate_BaxC_to_BaxM_kr                 0.01  # Constant  /s
+   70 equilibrate_BclxLC_to_BclxLM_kf             0.01  # Constant  /s
+   71 equilibrate_BclxLC_to_BclxLM_kr             0.01  # Constant  /s
+   72 bind_BidM_BaxM_to_BidMBaxM_kf               1e-07  # Constant  /molecule/s
+   73 bind_BidM_BaxM_to_BidMBaxM_kr               0.001  # Constant  /s
+   74 catalyze_BidMBaxM_to_BidM_BaxA_kc           1  # Constant  /s
+   75 bind_BidM_BakM_to_BidMBakM_kf               1e-07  # Constant  /molecule/s
+   76 bind_BidM_BakM_to_BidMBakM_kr               0.001  # Constant  /s
+   77 catalyze_BidMBakM_to_BidM_BakA_kc           1  # Constant  /s
+   78 bind_BaxA_BaxM_to_BaxABaxM_kf               1e-07  # Constant  /molecule/s
+   79 bind_BaxA_BaxM_to_BaxABaxM_kr               0.001  # Constant  /s
+   80 catalyze_BaxABaxM_to_BaxA_BaxA_kc           1  # Constant  /s
+   81 bind_BakA_BakM_to_BakABakM_kf               1e-07  # Constant  /molecule/s
+   82 bind_BakA_BakM_to_BakABakM_kr               0.001  # Constant  /s
+   83 catalyze_BakABakM_to_BakA_BakA_kc           1  # Constant  /s
+   84 bind_BidM_Bcl2_kf                           1e-06  # Constant  /molecule/s
+   85 bind_BidM_Bcl2_kr                           0.066  # Constant  /s
+   86 bind_BidM_BclxLM_kf                         1e-06  # Constant  /molecule/s
+   87 bind_BidM_BclxLM_kr                         0.012  # Constant  /s
+   88 bind_BidM_Mcl1M_kf                          1e-06  # Constant  /molecule/s
+   89 bind_BidM_Mcl1M_kr                          0.01  # Constant  /s
+   90 bind_BaxA_Bcl2_kf                           1e-06  # Constant  /molecule/s
+   91 bind_BaxA_Bcl2_kr                           0.01  # Constant  /s
+   92 bind_BaxA_BclxLM_kf                         1e-06  # Constant  /molecule/s
+   93 bind_BaxA_BclxLM_kr                         0.01  # Constant  /s
+   94 bind_BakA_BclxLM_kf                         1e-06  # Constant  /molecule/s
+   95 bind_BakA_BclxLM_kr                         0.05  # Constant  /s
+   96 bind_BakA_Mcl1_kf                           1e-06  # Constant  /molecule/s
+   97 bind_BakA_Mcl1_kr                           0.01  # Constant  /s
+   98 bind_BadM_Bcl2_kf                           1e-06  # Constant  /molecule/s
+   99 bind_BadM_Bcl2_kr                           0.011  # Constant  /s
+  100 bind_BadM_BclxLM_kf                         1e-06  # Constant  /molecule/s
+  101 bind_BadM_BclxLM_kr                         0.01  # Constant  /s
+  102 bind_NoxaM_Mcl1M_kf                         1e-06  # Constant  /molecule/s
+  103 bind_NoxaM_Mcl1M_kr                         0.019  # Constant  /s
+  104 assemble_pore_sequential_Bax_2_kf           0.0002040816  # Constant  /molecule/s
+  105 assemble_pore_sequential_Bax_2_kr           0.001  # Constant  /s
+  106 assemble_pore_sequential_Bax_3_kf           0.0002040816  # Constant  /molecule/s
+  107 assemble_pore_sequential_Bax_3_kr           0.001  # Constant  /s
+  108 assemble_pore_sequential_Bax_4_kf           0.0002040816  # Constant  /molecule/s
+  109 assemble_pore_sequential_Bax_4_kr           0.001  # Constant  /s
+  110 assemble_pore_sequential_Bak_2_kf           0.0002040816  # Constant  /molecule/s
+  111 assemble_pore_sequential_Bak_2_kr           0.001  # Constant  /s
+  112 assemble_pore_sequential_Bak_3_kf           0.0002040816  # Constant  /molecule/s
+  113 assemble_pore_sequential_Bak_3_kr           0.001  # Constant  /s
+  114 assemble_pore_sequential_Bak_4_kf           0.0002040816  # Constant  /molecule/s
+  115 assemble_pore_sequential_Bak_4_kr           0.001  # Constant  /s
+  116 pore_transport_complex_BaxA_4_CytoCM_kf     2.857143e-05  # Constant  /molecule/s
+  117 pore_transport_complex_BaxA_4_CytoCM_kr     0.001  # Constant  /s
+  118 pore_transport_dissociate_BaxA_4_CytoCC_kc  10  # Constant  /s
+  119 pore_transport_complex_BaxA_4_SmacM_kf      2.857143e-05  # Constant  /molecule/s
+  120 pore_transport_complex_BaxA_4_SmacM_kr      0.001  # Constant  /s
+  121 pore_transport_dissociate_BaxA_4_SmacC_kc   10  # Constant  /s
+  122 pore_transport_complex_BakA_4_CytoCM_kf     2.857143e-05  # Constant  /molecule/s
+  123 pore_transport_complex_BakA_4_CytoCM_kr     0.001  # Constant  /s
+  124 pore_transport_dissociate_BakA_4_CytoCC_kc  10  # Constant  /s
+  125 pore_transport_complex_BakA_4_SmacM_kf      2.857143e-05  # Constant  /molecule/s
+  126 pore_transport_complex_BakA_4_SmacM_kr      0.001  # Constant  /s
+  127 pore_transport_dissociate_BakA_4_SmacC_kc   10  # Constant  /s
+end parameters
+begin functions
+    1 mBid_fraction() mBid/Bid_0
+    2 aSmac_fraction() aSmac/Smac_0
+    3 cPARP_fraction() cPARP/PARP_0
+end functions
+begin species
+    1 L(bf) L_0
+    2 R(bf) R_0
+    3 flip(bf) flip_0
+    4 C8(bf,state~pro) C8_0
+    5 BAR(bf) BAR_0
+    6 Apaf(bf,state~I) Apaf_0
+    7 C3(bf,state~pro) C3_0
+    8 C6(bf,state~pro) C6_0
+    9 C9(bf) C9_0
+   10 PARP(bf,state~U) PARP_0
+   11 XIAP(bf) XIAP_0
+   12 Bid(bf,state~U) Bid_0
+   13 Bad(bf,state~C) Bad_0
+   14 Bax(bf,s1,s2,state~C) Bax_0
+   15 Bak(bf,s1,s2,state~M) Bak_0
+   16 Bcl2(bf) Bcl2_0
+   17 BclxL(bf,state~C) BclxL_0
+   18 Mcl1(bf,state~M) Mcl1_0
+   19 Noxa(bf,state~C) Noxa_0
+   20 CytoC(bf,state~M) CytoC_0
+   21 Smac(bf,state~M) Smac_0
+   22 L(bf!1).R(bf!1) 0
+   23 Bax(bf,s1,s2,state~M) 0
+   24 BclxL(bf,state~M) 0
+   25 DISC(bf) 0
+   26 C8(bf!1,state~pro).DISC(bf!1) 0
+   27 DISC(bf!1).flip(bf!1) 0
+   28 C8(bf,state~A) 0
+   29 Bid(bf!1,state~U).C8(bf!1,state~A) 0
+   30 BAR(bf!1).C8(bf!1,state~A) 0
+   31 C3(bf!1,state~pro).C8(bf!1,state~A) 0
+   32 Bid(bf,state~T) 0
+   33 C3(bf,state~A) 0
+   34 C3(bf!1,state~A).XIAP(bf!1) 0
+   35 C3(bf!1,state~A).PARP(bf!1,state~U) 0
+   36 C3(bf!1,state~A).C6(bf!1,state~pro) 0
+   37 Bid(bf,state~M) 0
+   38 C3(bf,state~ub) 0
+   39 PARP(bf,state~C) 0
+   40 C6(bf,state~A) 0
+   41 Bax(bf!1,s1,s2,state~M).Bid(bf!1,state~M) 0
+   42 Bak(bf!1,s1,s2,state~M).Bid(bf!1,state~M) 0
+   43 Bcl2(bf!1).Bid(bf!1,state~M) 0
+   44 BclxL(bf!1,state~M).Bid(bf!1,state~M) 0
+   45 Bid(bf!1,state~M).Mcl1(bf!1,state~M) 0
+   46 C6(bf!1,state~A).C8(bf!1,state~pro) 0
+   47 Bax(bf,s1,s2,state~A) 0
+   48 Bak(bf,s1,s2,state~A) 0
+   49 Bax(bf!1,s1,s2,state~A).Bax(bf!1,s1,s2,state~M) 0
+   50 Bak(bf!1,s1,s2,state~A).Bak(bf!1,s1,s2,state~M) 0
+   51 Bax(bf!1,s1,s2,state~A).Bcl2(bf!1) 0
+   52 Bax(bf!1,s1,s2,state~A).BclxL(bf!1,state~M) 0
+   53 Bak(bf!1,s1,s2,state~A).BclxL(bf!1,state~M) 0
+   54 Bak(bf!1,s1,s2,state~A).Mcl1(bf!1,state~M) 0
+   55 Bax(bf,s1!1,s2,state~A).Bax(bf,s1,s2!1,state~A) 0
+   56 Bak(bf,s1!1,s2,state~A).Bak(bf,s1,s2!1,state~A) 0
+   57 Bax(bf,s1!1,s2!2,state~A).Bax(bf,s1!3,s2!1,state~A).Bax(bf,s1!2,s2!3,state~A) 0
+   58 Bak(bf,s1!1,s2!2,state~A).Bak(bf,s1!3,s2!1,state~A).Bak(bf,s1!2,s2!3,state~A) 0
+   59 Bax(bf,s1!1,s2!2,state~A).Bax(bf,s1!3,s2!4,state~A).Bax(bf,s1!2,s2!3,state~A).Bax(bf,s1!4,s2!1,state~A) 0
+   60 Bak(bf,s1!1,s2!2,state~A).Bak(bf,s1!3,s2!4,state~A).Bak(bf,s1!2,s2!3,state~A).Bak(bf,s1!4,s2!1,state~A) 0
+   61 Bax(bf!1,s1!2,s2!3,state~A).Bax(bf,s1!4,s2!5,state~A).Bax(bf,s1!3,s2!4,state~A).Bax(bf,s1!5,s2!2,state~A).CytoC(bf!1,state~M) 0
+   62 Bax(bf!1,s1!2,s2!3,state~A).Bax(bf,s1!4,s2!5,state~A).Bax(bf,s1!3,s2!4,state~A).Bax(bf,s1!5,s2!2,state~A).Smac(bf!1,state~M) 0
+   63 Bak(bf!1,s1!2,s2!3,state~A).Bak(bf,s1!4,s2!5,state~A).Bak(bf,s1!3,s2!4,state~A).Bak(bf,s1!5,s2!2,state~A).CytoC(bf!1,state~M) 0
+   64 Bak(bf!1,s1!2,s2!3,state~A).Bak(bf,s1!4,s2!5,state~A).Bak(bf,s1!3,s2!4,state~A).Bak(bf,s1!5,s2!2,state~A).Smac(bf!1,state~M) 0
+   65 CytoC(bf,state~C) 0
+   66 Smac(bf,state~C) 0
+   67 Smac(bf,state~A) 0
+   68 CytoC(bf,state~A) 0
+   69 Apaf(bf!1,state~I).CytoC(bf!1,state~A) 0
+   70 Smac(bf!1,state~A).XIAP(bf!1) 0
+   71 Apaf(bf,state~A) 0
+   72 Apop(bf) 0
+   73 Apop(bf!1).C3(bf!1,state~pro) 0
+   74 Apop(bf!1).XIAP(bf!1) 0
+end species
+begin reactions
+    1 1,2 22 bind_L_R_to_LR_kf #bind_L_R_to_LR
+    2 14 23 equilibrate_BaxC_to_BaxM_kf #equilibrate_BaxC_to_BaxM
+    3 17 24 equilibrate_BclxLC_to_BclxLM_kf #equilibrate_BclxLC_to_BclxLM
+    4 22 1,2 bind_L_R_to_LR_kr #_reverse_bind_L_R_to_LR
+    5 22 25 convert_LR_to_DISC_kc #convert_LR_to_DISC
+    6 23 14 equilibrate_BaxC_to_BaxM_kr #_reverse_equilibrate_BaxC_to_BaxM
+    7 24 17 equilibrate_BclxLC_to_BclxLM_kr #_reverse_equilibrate_BclxLC_to_BclxLM
+    8 4,25 26 bind_DISC_C8pro_to_DISCC8pro_kf #bind_DISC_C8pro_to_DISCC8pro
+    9 3,25 27 bind_DISC_flip_kf #bind_DISC_flip
+   10 26 4,25 bind_DISC_C8pro_to_DISCC8pro_kr #_reverse_bind_DISC_C8pro_to_DISCC8pro
+   11 26 25,28 catalyze_DISCC8pro_to_DISC_C8A_kc #catalyze_DISCC8pro_to_DISC_C8A
+   12 27 3,25 bind_DISC_flip_kr #_reverse_bind_DISC_flip
+   13 12,28 29 bind_C8A_BidU_to_C8ABidU_kf #bind_C8A_BidU_to_C8ABidU
+   14 5,28 30 bind_BAR_C8A_kf #bind_BAR_C8A
+   15 7,28 31 bind_C8A_C3pro_to_C8AC3pro_kf #bind_C8A_C3pro_to_C8AC3pro
+   16 29 12,28 bind_C8A_BidU_to_C8ABidU_kr #_reverse_bind_C8A_BidU_to_C8ABidU
+   17 29 28,32 catalyze_C8ABidU_to_C8A_BidT_kc #catalyze_C8ABidU_to_C8A_BidT
+   18 30 5,28 bind_BAR_C8A_kr #_reverse_bind_BAR_C8A
+   19 31 7,28 bind_C8A_C3pro_to_C8AC3pro_kr #_reverse_bind_C8A_C3pro_to_C8AC3pro
+   20 31 28,33 catalyze_C8AC3pro_to_C8A_C3A_kc #catalyze_C8AC3pro_to_C8A_C3A
+   21 11,33 34 bind_XIAP_C3A_to_XIAPC3A_kf #bind_XIAP_C3A_to_XIAPC3A
+   22 10,33 35 bind_C3A_PARPU_to_C3APARPU_kf #bind_C3A_PARPU_to_C3APARPU
+   23 8,33 36 bind_C3A_C6pro_to_C3AC6pro_kf #bind_C3A_C6pro_to_C3AC6pro
+   24 32 37 equilibrate_BidT_to_BidM_kf #equilibrate_BidT_to_BidM
+   25 34 11,33 bind_XIAP_C3A_to_XIAPC3A_kr #_reverse_bind_XIAP_C3A_to_XIAPC3A
+   26 34 11,38 catalyze_XIAPC3A_to_XIAP_C3ub_kc #catalyze_XIAPC3A_to_XIAP_C3ub
+   27 35 10,33 bind_C3A_PARPU_to_C3APARPU_kr #_reverse_bind_C3A_PARPU_to_C3APARPU
+   28 35 33,39 catalyze_C3APARPU_to_C3A_PARPC_kc #catalyze_C3APARPU_to_C3A_PARPC
+   29 36 8,33 bind_C3A_C6pro_to_C3AC6pro_kr #_reverse_bind_C3A_C6pro_to_C3AC6pro
+   30 36 33,40 catalyze_C3AC6pro_to_C3A_C6A_kc #catalyze_C3AC6pro_to_C3A_C6A
+   31 37 32 equilibrate_BidT_to_BidM_kr #_reverse_equilibrate_BidT_to_BidM
+   32 23,37 41 bind_BidM_BaxM_to_BidMBaxM_kf #bind_BidM_BaxM_to_BidMBaxM
+   33 15,37 42 bind_BidM_BakM_to_BidMBakM_kf #bind_BidM_BakM_to_BidMBakM
+   34 16,37 43 bind_BidM_Bcl2_kf #bind_BidM_Bcl2
+   35 24,37 44 bind_BidM_BclxLM_kf #bind_BidM_BclxLM
+   36 18,37 45 bind_BidM_Mcl1M_kf #bind_BidM_Mcl1M
+   37 4,40 46 bind_C6A_C8pro_to_C6AC8pro_kf #bind_C6A_C8pro_to_C6AC8pro
+   38 41 23,37 bind_BidM_BaxM_to_BidMBaxM_kr #_reverse_bind_BidM_BaxM_to_BidMBaxM
+   39 41 37,47 catalyze_BidMBaxM_to_BidM_BaxA_kc #catalyze_BidMBaxM_to_BidM_BaxA
+   40 42 15,37 bind_BidM_BakM_to_BidMBakM_kr #_reverse_bind_BidM_BakM_to_BidMBakM
+   41 42 37,48 catalyze_BidMBakM_to_BidM_BakA_kc #catalyze_BidMBakM_to_BidM_BakA
+   42 43 16,37 bind_BidM_Bcl2_kr #_reverse_bind_BidM_Bcl2
+   43 44 24,37 bind_BidM_BclxLM_kr #_reverse_bind_BidM_BclxLM
+   44 45 18,37 bind_BidM_Mcl1M_kr #_reverse_bind_BidM_Mcl1M
+   45 46 4,40 bind_C6A_C8pro_to_C6AC8pro_kr #_reverse_bind_C6A_C8pro_to_C6AC8pro
+   46 46 28,40 catalyze_C6AC8pro_to_C6A_C8A_kc #catalyze_C6AC8pro_to_C6A_C8A
+   47 23,47 49 bind_BaxA_BaxM_to_BaxABaxM_kf #bind_BaxA_BaxM_to_BaxABaxM
+   48 15,48 50 bind_BakA_BakM_to_BakABakM_kf #bind_BakA_BakM_to_BakABakM
+   49 16,47 51 bind_BaxA_Bcl2_kf #bind_BaxA_Bcl2
+   50 24,47 52 bind_BaxA_BclxLM_kf #bind_BaxA_BclxLM
+   51 24,48 53 bind_BakA_BclxLM_kf #bind_BakA_BclxLM
+   52 18,48 54 bind_BakA_Mcl1_kf #bind_BakA_Mcl1
+   53 47,47 55 assemble_pore_sequential_Bax_2_kf #assemble_pore_sequential_Bax_2
+   54 48,48 56 assemble_pore_sequential_Bak_2_kf #assemble_pore_sequential_Bak_2
+   55 49 23,47 bind_BaxA_BaxM_to_BaxABaxM_kr #_reverse_bind_BaxA_BaxM_to_BaxABaxM
+   56 49 47,47 catalyze_BaxABaxM_to_BaxA_BaxA_kc #catalyze_BaxABaxM_to_BaxA_BaxA
+   57 50 15,48 bind_BakA_BakM_to_BakABakM_kr #_reverse_bind_BakA_BakM_to_BakABakM
+   58 50 48,48 catalyze_BakABakM_to_BakA_BakA_kc #catalyze_BakABakM_to_BakA_BakA
+   59 51 16,47 bind_BaxA_Bcl2_kr #_reverse_bind_BaxA_Bcl2
+   60 52 24,47 bind_BaxA_BclxLM_kr #_reverse_bind_BaxA_BclxLM
+   61 53 24,48 bind_BakA_BclxLM_kr #_reverse_bind_BakA_BclxLM
+   62 54 18,48 bind_BakA_Mcl1_kr #_reverse_bind_BakA_Mcl1
+   63 55 47,47 assemble_pore_sequential_Bax_2_kr #_reverse_assemble_pore_sequential_Bax_2
+   64 47,55 57 assemble_pore_sequential_Bax_3_kf #assemble_pore_sequential_Bax_3
+   65 56 48,48 assemble_pore_sequential_Bak_2_kr #_reverse_assemble_pore_sequential_Bak_2
+   66 48,56 58 assemble_pore_sequential_Bak_3_kf #assemble_pore_sequential_Bak_3
+   67 57 47,55 assemble_pore_sequential_Bax_3_kr #_reverse_assemble_pore_sequential_Bax_3
+   68 47,57 59 assemble_pore_sequential_Bax_4_kf #assemble_pore_sequential_Bax_4
+   69 58 48,56 assemble_pore_sequential_Bak_3_kr #_reverse_assemble_pore_sequential_Bak_3
+   70 48,58 60 assemble_pore_sequential_Bak_4_kf #assemble_pore_sequential_Bak_4
+   71 59 47,57 assemble_pore_sequential_Bax_4_kr #_reverse_assemble_pore_sequential_Bax_4
+   72 60 48,58 assemble_pore_sequential_Bak_4_kr #_reverse_assemble_pore_sequential_Bak_4
+   73 20,59 61 pore_transport_complex_BaxA_4_CytoCM_kf #pore_transport_complex_BaxA_4_CytoCM
+   74 21,59 62 pore_transport_complex_BaxA_4_SmacM_kf #pore_transport_complex_BaxA_4_SmacM
+   75 20,60 63 pore_transport_complex_BakA_4_CytoCM_kf #pore_transport_complex_BakA_4_CytoCM
+   76 21,60 64 pore_transport_complex_BakA_4_SmacM_kf #pore_transport_complex_BakA_4_SmacM
+   77 61 20,59 pore_transport_complex_BaxA_4_CytoCM_kr #_reverse_pore_transport_complex_BaxA_4_CytoCM
+   78 61 59,65 pore_transport_dissociate_BaxA_4_CytoCC_kc #pore_transport_dissociate_BaxA_4_CytoCC
+   79 62 21,59 pore_transport_complex_BaxA_4_SmacM_kr #_reverse_pore_transport_complex_BaxA_4_SmacM
+   80 62 59,66 pore_transport_dissociate_BaxA_4_SmacC_kc #pore_transport_dissociate_BaxA_4_SmacC
+   81 63 20,60 pore_transport_complex_BakA_4_CytoCM_kr #_reverse_pore_transport_complex_BakA_4_CytoCM
+   82 63 60,65 pore_transport_dissociate_BakA_4_CytoCC_kc #pore_transport_dissociate_BakA_4_CytoCC
+   83 64 21,60 pore_transport_complex_BakA_4_SmacM_kr #_reverse_pore_transport_complex_BakA_4_SmacM
+   84 64 60,66 pore_transport_dissociate_BakA_4_SmacC_kc #pore_transport_dissociate_BakA_4_SmacC
+   85 66 67 equilibrate_SmacC_to_SmacA_kf #equilibrate_SmacC_to_SmacA
+   86 65 68 equilibrate_CytoCC_to_CytoCA_kf #equilibrate_CytoCC_to_CytoCA
+   87 67 66 equilibrate_SmacC_to_SmacA_kr #_reverse_equilibrate_SmacC_to_SmacA
+   88 68 65 equilibrate_CytoCC_to_CytoCA_kr #_reverse_equilibrate_CytoCC_to_CytoCA
+   89 6,68 69 bind_CytoCA_ApafI_to_CytoCAApafI_kf #bind_CytoCA_ApafI_to_CytoCAApafI
+   90 11,67 70 bind_SmacA_XIAP_kf #bind_SmacA_XIAP
+   91 69 6,68 bind_CytoCA_ApafI_to_CytoCAApafI_kr #_reverse_bind_CytoCA_ApafI_to_CytoCAApafI
+   92 69 68,71 catalyze_CytoCAApafI_to_CytoCA_ApafA_kc #catalyze_CytoCAApafI_to_CytoCA_ApafA
+   93 70 11,67 bind_SmacA_XIAP_kr #_reverse_bind_SmacA_XIAP
+   94 9,71 72 convert_ApafA_C9_to_Apop_kf #convert_ApafA_C9_to_Apop
+   95 72 9,71 convert_ApafA_C9_to_Apop_kr #_reverse_convert_ApafA_C9_to_Apop
+   96 7,72 73 bind_Apop_C3pro_to_ApopC3pro_kf #bind_Apop_C3pro_to_ApopC3pro
+   97 11,72 74 bind_Apop_XIAP_kf #bind_Apop_XIAP
+   98 73 7,72 bind_Apop_C3pro_to_ApopC3pro_kr #_reverse_bind_Apop_C3pro_to_ApopC3pro
+   99 73 33,72 catalyze_ApopC3pro_to_Apop_C3A_kc #catalyze_ApopC3pro_to_Apop_C3A
+  100 74 11,72 bind_Apop_XIAP_kr #_reverse_bind_Apop_XIAP
+end reactions
+begin groups
+    1 mBid                 37,41,42,43,44,45
+    2 aSmac                67,70
+    3 cPARP                39
+end groups
