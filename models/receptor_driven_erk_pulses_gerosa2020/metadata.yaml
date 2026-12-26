@@ -1,0 +1,98 @@
+# metadata.yaml — receptor_driven_erk_pulses_gerosa2020
+id: receptor_driven_erk_pulses_gerosa2020
+created: 2026-12-24
+
+point_of_contact:
+  name: William S. Hlavacek
+  email: hlavacek@lanl.gov
+  orcid: 0000-0003-4383-8711
+  github: wshlavacek
+
+source:
+  tags: [literature, originally_rule_based, translation, adapted_from_bngl, ai_assisted]
+  description: >
+    MARM1, the PySB energy-pattern model of Gerosa et al. (2020), Cell Systems 11:478-494.e9,
+    from the authors' release github.com/labsyspharm/marm1-supplement at
+    52508584fb428d302ea287d441d0c192a561419a (MIT license). The release includes a BNGL export
+    of the PySB model with placeholder parameter values and a table of 100 calibrated parameter
+    sets. The curated file joins the export with row 0, the best fit, and puts it in house style;
+    BioNetGen expands both to the same network. The release files used here are vendored
+    byte-identical under reference/ with their license. MARM2, the successor model, is
+    mapk_adaptive_resistance_frohlich2023.
+
+files:
+  - name: receptor_driven_erk_pulses_gerosa2020.bngl
+    role: primary
+    description: >
+      MARM1 with the best-fit parameters. The protocol relaxes the untreated cell to steady
+      state, applies 1 uM vemurafenib for 24 h, then 100 ng/mL EGF for 2 h. Change RAFi_0,
+      MEKi_0 and EGF_0 for other doses. BioNetGen 2.9.3 and 2.9.6 generate the same network;
+      the committed trajectories are from 2.9.6.
+    documentation_target: standard
+    scale: minutes          # 13,102 reactions, ODE
+    min_bionetgen_version: "2.9.3"
+  - name: generator/
+    role: tooling
+    description: >
+      build_gerosa2020.py writes the .bngl from the two vendored release files, whose sha256 it
+      checks. With --check it exits 1 unless the committed file matches.
+  - name: verify_gerosa2020.ipynb
+    role: verification
+    scale: minutes
+    description: >
+      Compares the network with the one BioNetGen generates from the authors' export, and 45
+      outputs under five conditions with an independent SciPy integration (level 1) and with the
+      authors' released trajectories (level 2). Also compares statements in the paper with the
+      100 parameter sets. Needs BNGPATH; 10 to 15 minutes on four cores.
+  - name: independent_gerosa2020.py
+    role: verification
+    description: >
+      The level-1 implementation: parses a .net file, builds the mass-action right-hand side and
+      an analytic sparse Jacobian, and integrates with SciPy's Radau method. Also reduces a
+      network to an order-independent signature for comparison.
+  - name: verify_gerosa2020.png
+    role: figure
+    description: >
+      BioNetGen pERK against SciPy and against the authors' run, with residuals; parity and error
+      histogram for all outputs under all five conditions.
+  # Files from the authors' release (MIT license), byte-identical
+  - name: reference/gerosa2020_marm1_upstream.bngl
+    role: reference
+    description: resources/MARM1.bngl, the authors' BNGL export, with placeholder parameter values.
+    documentation_target: none
+    scale: trivial          # model block only; it has no actions
+  - name: reference/gerosa2020_marm1_parameter_sets.csv
+    role: reference
+    description: >
+      resources/parameter_sets.csv, the 100 best calibrated parameter sets with their chi2.
+  - name: reference/gerosa2020_marm1_trajectories_single_run.csv
+    role: reference
+    description: >
+      resources/trajectories_single_run.csv, the authors' PySB simulation with set 0 of 24 h of
+      1 uM vemurafenib followed by 2 h of 100 ng/mL EGF.
+  - name: reference/gerosa2020_marm1_trajectories_multiple_runs.csv
+    role: reference
+    description: >
+      resources/trajectories_multiple_runs.csv, the same for 0.25 h and 0.5 h of vemurafenib,
+      each with 0 and 100 ng/mL EGF.
+  - name: reference/gerosa2020_marm1_LICENSE.txt
+    role: reference
+    description: The MIT license of the authors' release, which covers the four files above.
+  # Reference output of the .bngl (BioNetGen 2.9.6)
+  - name: reference/receptor_driven_erk_pulses_gerosa2020.net
+    role: reference
+    description: Generated network, 1,007 species and 13,102 reactions.
+  - name: reference/receptor_driven_erk_pulses_gerosa2020_ode_equil.net
+    role: reference
+  - name: reference/receptor_driven_erk_pulses_gerosa2020_ode_equil.gdat
+    role: reference
+    description: Relaxation of the untreated cell to steady state, 0 to 1000 h.
+  - name: reference/receptor_driven_erk_pulses_gerosa2020_ode_equil.cdat
+    role: reference
+  - name: reference/receptor_driven_erk_pulses_gerosa2020_ode.net
+    role: reference
+  - name: reference/receptor_driven_erk_pulses_gerosa2020_ode.gdat
+    role: reference
+    description: Vemurafenib from t = -24 h and EGF from t = 0 to 2 h.
+  - name: reference/receptor_driven_erk_pulses_gerosa2020_ode.cdat
+    role: reference
