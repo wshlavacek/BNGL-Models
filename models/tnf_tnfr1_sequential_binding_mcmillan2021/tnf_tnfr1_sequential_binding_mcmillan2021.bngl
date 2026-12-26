@@ -158,7 +158,7 @@ begin actions
 #  resetConcentrations()
 #  simulate({method=>"ssa",suffix=>"ssa",t_start=>0,t_end=>10000,n_steps=>100})
 #  resetConcentrations()
-#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",\
+#  simulate({method=>"psa",poplevel=>100,suffix=>"psa",\
 #    t_start=>0,t_end=>10000,n_steps=>100})
 #  resetConcentrations()
 #  simulate({method=>"nf",suffix=>"nfr",t_start=>0,t_end=>10000,\

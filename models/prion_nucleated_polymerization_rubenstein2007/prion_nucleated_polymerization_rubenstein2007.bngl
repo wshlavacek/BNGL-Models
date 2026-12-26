@@ -207,7 +207,7 @@ begin actions
   #  PrPC and cleavage channels while the seed aggregates are still few.
 
 #  resetConcentrations()
-#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>365,\
+#  simulate({method=>"psa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>365,\
 #    n_steps=>1460,seed=>2,print_functions=>1})
 
   # Network-free alternative

@@ -280,6 +280,6 @@ begin actions
   #  obtain a practical stochastic approximation of the first-hour response.
 
 #  resetConcentrations()
-#  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",\
+#  simulate({method=>"psa",poplevel=>100,suffix=>"psa",\
 #    t_start=>0,t_end=>3600,n_steps=>60})
 end actions

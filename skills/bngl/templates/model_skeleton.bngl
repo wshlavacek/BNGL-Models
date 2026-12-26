@@ -115,7 +115,7 @@ begin actions
   simulate({method=>"ssa",suffix=>"ssa",t_start=>0,t_end=>100,n_steps=>1000})
 
   # --- SSA with partial scaling (PSA), run_network ---
-  simulate({method=>"ssa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>100,n_steps=>1000})
+  simulate({method=>"psa",poplevel=>100,suffix=>"psa",t_start=>0,t_end=>100,n_steps=>1000})
 
   # --- Network-free NFsim (rejection sampling) ---
   simulate({method=>"nf",suffix=>"nfr",t_start=>0,t_end=>100,n_steps=>1000,complex=>1})
