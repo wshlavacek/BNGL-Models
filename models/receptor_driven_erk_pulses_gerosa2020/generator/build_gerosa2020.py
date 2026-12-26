@@ -58,11 +58,11 @@ begin model
 #  stabilizes, but a second destabilizes, the dimer. ERK feeds back through
 #  synthesis of DUSP, SPRY and EGFR and through phosphorylation of SOS1.
 #  With the best-fit parameters, 24% of ERK is phosphorylated in untreated
-#  cells. 1 uM vemurafenib cuts that to 0.3% within 15 min. SPRY and DUSP
-#  then decay over hours, which relieves negative feedback, and pERK creeps
-#  back to 1.4% by 24 h. EGF added at that point drives pERK to 47% within
-#  5 min, twice the untreated level, and the pulse ends as activated EGFR is
-#  degraded.
+#  cells. 1 uM vemurafenib cuts that to 0.3% within 15 min. DUSP then decays
+#  over hours, and pERK creeps back to 1.4% by 24 h. SPRY decays too, which
+#  frees GRB2 and primes the pathway for EGF. EGF added at 24 h drives pERK
+#  to 47% within 5 min, twice the untreated level, and the pulse ends as
+#  activated EGFR is degraded.
 
 #@keyword: |
 #  MAPK signaling, ERK pulse, adaptive resistance, drug response, transient,
@@ -94,10 +94,12 @@ begin model
 #@note: |
 #  Energy convention. In Arrhenius(phi, Ea0) all energies are in units of RT.
 #  A binding pair is set by kf (/uM/h), kD (uM) and phi, which splits any
-#  allosteric change in affinity between the on rate (phi = 0) and the off
-#  rate (phi = 1). Parameters that the authors named *_deltaG are not
-#  energies: they are factors by which an interaction multiplies the
-#  equilibrium dissociation constant, and the *_Gf parameters are their logs.
+#  allosteric change in affinity between the on rate (phi = 1) and the off
+#  rate (phi = 0). The text of the authors' MARM1_construction.ipynb states
+#  the reverse, but the rate law and the generated network are as given here.
+#  Parameters that the authors named *_deltaG are not energies: they are
+#  factors by which an interaction multiplies the equilibrium dissociation
+#  constant, and the *_Gf parameters are their logs.
 
 """
 
@@ -268,15 +270,15 @@ begin actions
   generate_network({overwrite=>1})  # 1007 species, 13102 reactions
 
   #@note: |
-  #  ODE only. NFsim supports neither energy patterns nor compartments, so no
-  #  network-free protocol is feasible. SSA and PSA are omitted because the
-  #  state variables are uM concentrations, not molecule counts.
+  #  ODE only. The state variables are uM concentrations, not molecule counts,
+  #  so SSA, PSA and network-free simulation do not apply. NFsim 2.0.2 also
+  #  refuses the energy pattern ep_EGFR_EGFR_mod_EGF_single.
 
   # EGF pulse in vemurafenib-adapted cells
 
   #@protocol: |
   #  Phase 1: relax for 1000 h without drug or EGF to the untreated steady
-  #  state (the slowest rate constant is 0.1 /h).
+  #  state (the slowest protein turnover, that of EGFR, is 0.1 /h).
   #  Phase 2: 24 h of RAFi_0 vemurafenib and MEKi_0 cobimetinib, t = -24 to 0.
   #  Phase 3: add EGF_0 ng/mL EGF at t = 0 and follow the response for 2 h.
   #  The state carries over from one phase to the next. This is the default
