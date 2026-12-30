@@ -1,0 +1,79 @@
+# metadata.yaml — uorf_translational_buffering_bottorff2022
+id: uorf_translational_buffering_bottorff2022
+created: 2026-12-26
+
+point_of_contact:
+  name: William S. Hlavacek
+  email: hlavacek@lanl.gov
+  orcid: 0000-0003-4383-8711
+  github: wshlavacek
+
+source:
+  tags: [literature, originally_rule_based, translation, network_free, ai_assisted]
+  description: >
+    The model of ribosome traffic on an mRNA with upstream open reading frames of Bottorff et al.
+    (2022), PLoS Genet 18:e1010460. Parameters select among the five models of Fig. 1. The
+    authors wrote it in PySB and simulated it with NFsim. The rules here were written anew by a
+    generator, from the paper and after reading the authors' code, with parameter values from
+    Table 1, the figure legends and the authors' scripts. The mRNA has its full length. The authors'
+    repository, github.com/rasilab/bottorff_2022 (read at
+    4dabb2604d92d91449528de00c70c0770eb80d5d), has no license, so none of its files are included.
+    Two of its scripts, for the runs with backward scanning, name a parameter that the model file
+    does not have (k_backwards_scan) and stop with an error; the published curves are nevertheless
+    those of a model with backward scanning. The
+    script for Fig. 4E and S3A varies the number of ternary complexes from 256 to 4096, while the
+    figures show 1 to 1024, which is used here. The article is open access (CC BY 4.0).
+
+files:
+  - name: uorf_translational_buffering_bottorff2022.bngl
+    role: primary
+    description: >
+      The collision-mediated 40S dissociation model with the fitted parameters and a uORF2 of 21
+      codons: a time course and a scan of the ribosome loading rate, both network-free. A table
+      in the header gives the values for the other four models. Written by
+      generator/build_bottorff2022.py.
+    documentation_target: standard
+    scale: minutes          # 1,775 rules, NFsim; about 8 min, most of it setup
+    min_bionetgen_version: "2.9.6"
+  - name: verify_bottorff2022.ipynb
+    role: verification
+    scale: minutes
+    description: >
+      Compares NFsim with an independent simulation in 15 conditions that cover the five models
+      (level 1), and the independent simulation with 426 of the 432 digitized points of the simulated
+      curves in Figs. 4, 6A, S2 and S3 (level 2). Needs BNGPATH and a C compiler.
+  - name: independent_bottorff2022.py
+    role: verification
+    description: >
+      Parameter values of every published curve, and functions that run the independent
+      simulation and compare it with the digitized points.
+  - name: lattice_bottorff2022.c
+    role: verification
+    description: >
+      Gillespie simulation of the same process that tracks ribosome positions on a lattice, for
+      any uORF2 length, with or without backward scanning.
+  - name: digitize_bottorff2022.py
+    role: verification
+    description: >
+      Reads the simulated curves from the publisher's figure files and writes
+      reference/bottorff2022_digitized.csv.
+  - name: generator/
+    role: tooling
+    description: >
+      build_bottorff2022.py writes the .bngl file. Options set the length of uORF2 and add
+      backward scanning.
+  - name: verify_bottorff2022.png
+    role: figure
+    description: >
+      Published curves against both simulators, and the agreement of the two simulators.
+  - name: reference/bottorff2022_digitized.csv
+    role: reference
+    description: Points of the simulated curves in Figs. 4, 6A, S2 and S3 (432 visible points).
+  # Reference output of the .bngl file (BioNetGen 2.9.6, NFsim 2.0.2, seed 1)
+  - name: reference/uorf_translational_buffering_bottorff2022.xml
+    role: reference
+    description: NFsim input written by writeXML at the parameter values in the .bngl file.
+  - name: reference/uorf_translational_buffering_bottorff2022_nfr.gdat
+    role: reference
+  - name: reference/uorf_translational_buffering_bottorff2022_scan.scan
+    role: reference
