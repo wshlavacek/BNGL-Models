@@ -225,6 +225,9 @@ def simulate_segment(theta_lin, z, sample_times, *, want_jac):
     ``dx_dz`` of shape ``(n_times, 3, 3)``."""
     sim = _sim_for(want_jac)
     model = sim.model
+    # Back to a clean start first: bngsim refuses sensitivities on a state that an
+    # earlier run left behind, even after it is overwritten and saved.
+    model.reset()
     for name in DYN:
         model.set_param(name, float(theta_lin[name]))
     for name, value in zip(STATES, z):
